@@ -201,6 +201,38 @@ def test_generate_link_capacity_df_hvdc() -> None:
 
 
 @pytest.mark.parametrize("mode", ["direct", "indirect"])
+@pytest.mark.parametrize(
+    "nb_direct,nb_indirect",
+    [(None, 1), (2, None), (None, None)],
+)
+def test_generate_link_capacity_df_hvdc_nb_null(mode: str, nb_direct: int | None, nb_indirect: int | None) -> None:
+    """A null hvdcNbDirect/hvdcNbIndirect is treated as 0 units: no error, zero capacity."""
+    link_data = {
+        "winterHcDirectMw": 1000,
+        "winterHpDirectMw": 1000,
+        "summerHcDirectMw": 1000,
+        "summerHpDirectMw": 1000,
+        "hvdcMwDirect": 1000,
+        "hvdcNbDirect": nb_direct,
+        "hvdcFoRateDirect": 0.1,
+        "winterHcIndirectMw": 1000,
+        "winterHpIndirectMw": 1000,
+        "summerHcIndirectMw": 1000,
+        "summerHpIndirectMw": 1000,
+        "hvdcMwIndirect": 1000,
+        "hvdcNbIndirect": nb_indirect,
+        "hvdcFoRateIndirect": 0.05,
+    }
+
+    df = generate_link_capacity_df(
+        link_data, mode, seed_tsgen_link=1234, link_name="area1-area2", first_month=Month.JULY
+    )
+
+    assert df.shape == (8760, 60)
+    assert (df.values == 0).all()
+
+
+@pytest.mark.parametrize("mode", ["direct", "indirect"])
 @pytest.mark.parametrize("hvdc_direct,hvdc_indirect", [(1000, 800), (800, 1000)])
 def test_generate_link_capacity_df_hybrid_uses_minimum_hvdc_capacity(
     mode: str, hvdc_direct: int, hvdc_indirect: int
