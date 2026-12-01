@@ -17,8 +17,9 @@ import os
 from pathlib import Path
 from unittest.mock import MagicMock, call, mock_open, patch
 
-from antares.craft import APIconf
+from antares.craft import APIconf, PlaylistParameters
 from antares.craft.model.settings.adequacy_patch import PriceTakingOrder
+from antares.craft.service.local_services.factory import create_study_local, read_study_local
 from antares.datamanager.core.dependencies import get_study_factory
 from antares.datamanager.core.settings import GenerationMode
 from antares.datamanager.exceptions.exceptions import APIGenerationError, AreaGenerationError, MiscGenerationError
@@ -210,6 +211,99 @@ def test_read_study_data_from_json_me(mock_settings, mock_open_file, mock_json_d
     study_data = read_study_data_from_json("test_study")
 
     assert study_data.me == mock_json_data["test_study"]["ME"]
+
+
+@pytest.fixture
+def playlist_generation(tmp_path, monkeypatch):
+    from antares.datamanager.generator import generate_study_process
+
+    mock_settings = MagicMock()
+    mock_settings.study_json_directory = tmp_path
+    mock_settings.generation_mode = GenerationMode.API
+    monkeypatch.setattr(generate_study_process, "settings", mock_settings)
+    monkeypatch.setattr(generate_study_process, "generate_scenario_builder", MagicMock())
+
+    def write_study(study_settings):
+        (tmp_path / "study_id.json").write_text(
+            json.dumps({"test_study": {"settings": study_settings}}), encoding="utf-8"
+        )
+
+    return write_study
+
+
+def test_generate_study_applies_playlist_from_json(playlist_generation):
+    playlist_generation({"general_parameters": {"nb_years": 42}, "playlist_parameters": {"1": 1, "35": 27, "42": 23}})
+    study = MagicMock()
+    study.path = ""
+    factory = MagicMock()
+    factory.create_study.return_value = study
+
+    generate_study("study_id", factory)
+
+    study.set_playlist.assert_called_once_with(
+        {
+            1: PlaylistParameters(status=True, weight=1),
+            35: PlaylistParameters(status=True, weight=27),
+            42: PlaylistParameters(status=True, weight=23),
+        }
+    )
+    method_names = [mock_call[0] for mock_call in study.mock_calls]
+    assert method_names.index("update_settings") < method_names.index("set_playlist")
+
+
+@pytest.mark.parametrize("study_settings", [{}, {"playlist_parameters": {}}])
+def test_generate_study_skips_absent_or_empty_playlist(playlist_generation, study_settings):
+    playlist_generation(study_settings)
+    study = MagicMock()
+    study.path = ""
+    factory = MagicMock()
+    factory.create_study.return_value = study
+
+    generate_study("study_id", factory)
+
+    study.set_playlist.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("playlist", "error"),
+    [
+        (None, "must be an object"),
+        ([], "must be an object"),
+        ({"bad": 1}, "Invalid playlist year"),
+        ({"1": "27"}, "Invalid playlist weight"),
+        ({"1": True}, "Invalid playlist weight"),
+        ({"1": None}, "Invalid playlist weight"),
+        ({"1": float("nan")}, "Invalid playlist weight"),
+        ({"1": 1, "01": 2}, "Duplicate playlist year"),
+    ],
+)
+def test_generate_study_rejects_invalid_playlist(playlist_generation, playlist, error):
+    playlist_generation({"playlist_parameters": playlist})
+    study = MagicMock()
+    study.path = ""
+    factory = MagicMock()
+    factory.create_study.return_value = study
+
+    with pytest.raises(ValueError, match=error):
+        generate_study("study_id", factory)
+
+    study.set_playlist.assert_not_called()
+    study.delete.assert_called_once()
+
+
+def test_generate_study_persists_playlist_locally(playlist_generation, tmp_path):
+    playlist_generation({"general_parameters": {"nb_years": 3}, "playlist_parameters": {"1": 1, "2": 3, "3": 5}})
+    factory = MagicMock()
+    factory.create_study.side_effect = lambda name: create_study_local(name, "9.2", tmp_path)
+
+    generate_study("study_id", factory)
+
+    study = read_study_local(tmp_path / "test_study")
+    assert study.get_settings().playlist_parameters == {
+        1: PlaylistParameters(status=True, weight=1),
+        2: PlaylistParameters(status=True, weight=3),
+        3: PlaylistParameters(status=True, weight=5),
+    }
 
 
 @patch("antares.datamanager.generator.generate_study_process.generator_load_directory")

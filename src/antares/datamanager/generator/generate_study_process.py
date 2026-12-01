@@ -11,6 +11,7 @@
 # This file is part of the Antares project.
 
 import json
+import math
 import os
 import shutil
 import time
@@ -24,6 +25,7 @@ import pandas as pd
 from antares.craft import (
     APIconf,
     LinkPropertiesUpdate,
+    PlaylistParameters,
 )
 from antares.craft.model.area import Area, AreaProperties, AreaUi
 from antares.craft.model.study import Study, import_study_api
@@ -84,6 +86,9 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
         study = factory.create_study(study_data.name)
         study_settings = build_study_settings(study_data.settings, study_data)
         study.update_settings(study_settings)
+        playlist = _build_playlist(study_data.settings)
+        if playlist:
+            study.set_playlist(playlist)
 
         add_areas_to_study(study, study_data, used_files, study_id)
         if study_data.p2g:
@@ -174,6 +179,31 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
         raise
     finally:
         _cleanup_arrow_files(used_files)
+
+
+def _build_playlist(settings_dict: dict[str, Any]) -> dict[int, PlaylistParameters]:
+    if "playlist_parameters" not in settings_dict:
+        return {}
+    raw_playlist = settings_dict["playlist_parameters"]
+    if not isinstance(raw_playlist, dict):
+        raise ValueError("settings.playlist_parameters must be an object")
+
+    playlist: dict[int, PlaylistParameters] = {}
+    for key, weight in raw_playlist.items():
+        try:
+            year = int(key)
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"Invalid playlist year: {key!r}") from e
+        if year in playlist:
+            raise ValueError(f"Duplicate playlist year after conversion: {year}")
+        if (
+            isinstance(weight, bool)
+            or not isinstance(weight, (int, float))
+            or (isinstance(weight, float) and not math.isfinite(weight))
+        ):
+            raise ValueError(f"Invalid playlist weight for year {key!r}: {weight!r}")
+        playlist[year] = PlaylistParameters(status=True, weight=weight)
+    return playlist
 
 
 def _has_thermals_me(study_data: StudyData) -> bool:
