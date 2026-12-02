@@ -25,12 +25,14 @@ from antares.craft import (
     StudySettingsUpdate,
 )
 from antares.craft.model.settings.adequacy_patch import PriceTakingOrder
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.logs.logging_setup import get_logger
 from antares.datamanager.models.study_data_json_model import StudyData
 
 logger = get_logger(__name__)
 
 
+@track_theme(Theme.SETTINGS)
 def normalize_enum_values(optimization_settings: dict[str, Any]) -> dict[str, Any]:
     """
     Normalize enum values in optimization settings.
@@ -54,6 +56,7 @@ def normalize_enum_values(optimization_settings: dict[str, Any]) -> dict[str, An
     return optimization_settings
 
 
+@track_theme(Theme.SETTINGS)
 def normalize_adequacy_enum_values(adequacy_settings: dict[str, Any]) -> dict[str, Any]:
     if "price_taking_order" in adequacy_settings:
         order = adequacy_settings["price_taking_order"]
@@ -65,6 +68,7 @@ def normalize_adequacy_enum_values(adequacy_settings: dict[str, Any]) -> dict[st
     return adequacy_settings
 
 
+@track_theme(Theme.SETTINGS)
 def build_study_settings(settings_dict: dict[str, Any], study_data: StudyData) -> StudySettingsUpdate:
     """
     Build StudySettingsUpdate from settings dictionary using Pydantic validation.

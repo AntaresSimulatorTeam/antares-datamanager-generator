@@ -21,6 +21,7 @@ import pandas as pd
 
 from antares.craft.model.area import Area
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import MiscGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
 
@@ -46,6 +47,7 @@ GROUP_TO_COLUMN = {
 }
 
 
+@track_theme(Theme.MISC_CAPACITY)
 def generate_misc_timeseries(
     area_obj: Area, area_name: str, misc: dict[str, Any], used_files: Optional[Set[Path]] = None
 ) -> None:
@@ -64,6 +66,7 @@ def generate_misc_timeseries(
     )
 
 
+@track_theme(Theme.MISC_CAPACITY)
 def build_misc_timeseries_matrix(
     area_name: str, misc: dict[str, Any], used_files: Optional[Set[Path]] = None
 ) -> pd.DataFrame:

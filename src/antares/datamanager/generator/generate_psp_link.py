@@ -27,6 +27,7 @@ import pandas as pd
 
 from antares.craft import LinkPropertiesUpdate
 from antares.craft.model.study import Study
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import APIGenerationError, LinkGenerationError
 from antares.datamanager.generator.generate_link_matrices import (
     generate_constant_link_capacity_df,
@@ -36,6 +37,7 @@ from antares.datamanager.generator.generate_link_matrices import (
 logger = logging.getLogger(__name__)
 
 
+@track_theme(Theme.HYDRO_PSP_SERIES)
 def get_maxpower_data(area_name: str, used_files: Set[Path]) -> tuple[float, float]:
     """
     Load maxpower data from the PSP maxpower file for a given area.
@@ -95,6 +97,7 @@ def get_maxpower_data(area_name: str, used_files: Set[Path]) -> tuple[float, flo
         return 0.0, 0.0
 
 
+@track_theme(Theme.HYDRO_PSP_SERIES)
 def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, used_files: Set[Path]) -> None:
     """
     Create a link between a real area and its virtual PSP area with capacities from MaxPower data.

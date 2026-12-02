@@ -30,6 +30,7 @@ from antares.craft import (
 from antares.craft.model.area import Area, AreaProperties, AreaUi
 from antares.craft.model.study import Study, import_study_api
 from antares.datamanager.core.settings import GenerationMode, settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import (
     APIGenerationError,
     AreaGenerationError,
@@ -76,6 +77,7 @@ logger = get_logger(__name__)
 PSP_VIRTUAL_AREA_PREFIX = "w_hydro_open_"
 
 
+@track_theme(Theme.SETTINGS)
 def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
     used_files: Set[Path] = set()
     study = None
@@ -397,6 +399,7 @@ def _generate_area_hydro(
     create_psp_link(study, area_name, virtual_area_name, used_files)
 
 
+@track_theme(Theme.AREA)
 def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path], study_id: str | None = None) -> None:
     start_time = time.time()
     path_to_load_directory = generator_load_directory()
@@ -467,6 +470,7 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
     )
 
 
+@track_theme(Theme.LINK)
 def add_links_to_study(
     study: Study, links: dict[str, dict[str, int]], global_seed: int = 0, study_id: str | None = None
 ) -> None:

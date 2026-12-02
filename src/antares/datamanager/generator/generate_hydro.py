@@ -19,6 +19,7 @@ import pandas as pd
 
 from antares.craft import HydroAllocation, HydroPropertiesUpdate
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.logs.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -27,6 +28,7 @@ logger = get_logger(__name__)
 DEFAULT_MAXPOWER_VALUE = 24
 
 
+@track_theme(Theme.HYDRO_PARAMETERS)
 def generate_hydro(
     area_obj: Any,
     hydro: dict[str, Any],
@@ -119,6 +121,7 @@ def generate_hydro(
     )
 
 
+@track_theme(Theme.HYDRO_SERIES)
 def _extract_generating_and_pumping(df: pd.DataFrame, area_name: str, is_psp: bool) -> tuple[pd.Series, pd.Series]:
     logger.info(
         f"Extracting generating and pumping for area {area_name}. "
@@ -162,6 +165,7 @@ def _extract_generating_and_pumping(df: pd.DataFrame, area_name: str, is_psp: bo
     return df.iloc[:, 0], pd.Series(0.0, index=df.index)
 
 
+@track_theme(Theme.HYDRO_ALLOCATION)
 def set_hydro_allocation(area_obj: Any, allocation_data: dict[str, float]) -> None:
     # Antares includes the current area automatically.
     current_area_id = area_obj.name.lower()
@@ -173,5 +177,6 @@ def set_hydro_allocation(area_obj: Any, allocation_data: dict[str, float]) -> No
     area_obj.hydro.set_allocation(list(unique_allocations.values()))
 
 
+@track_theme(Theme.HYDRO_PARAMETERS)
 def _resolve_hydro_base_directory() -> Path:
     return settings.hydro_ts_directory

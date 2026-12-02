@@ -37,6 +37,7 @@ from antares.craft.exceptions.exceptions import ReferencedObjectDeletionNotAllow
 from antares.craft.model.area import Area
 from antares.craft.model.study import Study
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import FlowbasedGenerationError
 from antares.datamanager.generator.generate_link_matrices import generate_link_capacity_df
 from antares.datamanager.generator.generate_res_clusters import map_res_group_to_aw
@@ -227,6 +228,7 @@ class FlowbasedFileReader:
         return result_df
 
 
+@track_theme(Theme.FLOWBASED)
 def generate_flowbased_binding_constraints(
     study: Study, flowbased_data: dict[str, Any], first_month: Month, nb_years: Any, used_files: Set[Path]
 ) -> FlowbasedAllocation | None:
@@ -322,6 +324,7 @@ def generate_flowbased_binding_constraints(
     return allocation
 
 
+@track_theme(Theme.FLOWBASED)
 def generate_restriction_ahc_constraints(
     study: Study, flowbased_data: dict[str, Any], nb_years: int, used_files: Set[Path]
 ) -> None:
@@ -464,6 +467,7 @@ def generate_restriction_ahc_constraints(
 # virtual zones + hub/alegro links
 
 
+@track_theme(Theme.FLOWBASED)
 def create_flowbased_areas_and_links(
     study: Study,
     flowbased_data: dict[str, Any],
@@ -837,6 +841,7 @@ def _map_cluster_to_id_day_type(cluster: str, cluster_to_id_day_type: dict[str, 
     return cluster_to_id_day_type[cluster]
 
 
+@track_theme(Theme.FLOWBASED)
 def compute_id_day_types(
     summer_model: Any,
     winter_model: Any,
@@ -853,6 +858,7 @@ def compute_id_day_types(
     return compute_flowbased_allocation(summer_model, winter_model, hub_features, type_days, first_month).id_day_types
 
 
+@track_theme(Theme.FLOWBASED)
 def compute_flowbased_allocation(
     summer_model: Any,
     winter_model: Any,
@@ -890,6 +896,7 @@ def compute_flowbased_allocation(
 FILTER_ID_HOUR = 16
 
 
+@track_theme(Theme.FLOWBASED)
 def build_vect_b_lookup_table(second_member: pd.DataFrame) -> dict[str, dict[int, float]]:
     """Build the full `{constraint_name: {id_day: vect_b}}` lookup for the whole file.
 
@@ -906,6 +913,7 @@ def build_vect_b_lookup_table(second_member: pd.DataFrame) -> dict[str, dict[int
     return lookup
 
 
+@track_theme(Theme.FLOWBASED)
 def build_rhs_matrix(
     id_day_types: pd.DataFrame, vect_b_lookup: dict[str, dict[int, float]], constraint_name: str
 ) -> pd.DataFrame:

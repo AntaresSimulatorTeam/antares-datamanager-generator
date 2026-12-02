@@ -35,6 +35,7 @@ from antares.craft import (
 from antares.craft.model.area import Area, AreaProperties, AreaUi
 from antares.craft.model.study import Study
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import MEGenerationError
 from antares.datamanager.generator.generate_hydro import set_hydro_allocation
 from antares.datamanager.generator.generate_link_matrices import generate_constant_link_capacity_df
@@ -163,6 +164,7 @@ def _set_me_area_loads(area_obj: Area, loads: list[str], load_directory: Path, u
         used_files.add(load_path)
 
 
+@track_theme(Theme.AREA_ME)
 def add_me_areas_to_study(study: Study, area_me: dict[str, Any], used_files: Set[Path]) -> dict[str, Area]:
     load_directory = settings.load_output_directory
     area_objs: dict[str, Area] = {}
@@ -200,6 +202,7 @@ def _constant_hurdle_cost_df(hurdle_cost_direct: float | None, hurdle_cost_indir
     return pd.DataFrame(data)
 
 
+@track_theme(Theme.LINK_ME)
 def add_me_links_to_study(study: Study, links_me: dict[str, Any]) -> None:
     for link_key, link_def in links_me.items():
         area_from, area_to = link_key.lower().split("/")
@@ -235,6 +238,7 @@ def add_me_links_to_study(study: Study, links_me: dict[str, Any]) -> None:
             raise MEGenerationError(f"Could not create ME link {area_from}/{area_to}: {e}") from e
 
 
+@track_theme(Theme.STS_ME)
 def add_me_sts_to_study(area_objs: dict[str, Area], area_me: dict[str, Any], used_files: Set[Path]) -> None:
     for area_name, area_def in area_me.items():
         sts_me = area_def.get("sts_me")
@@ -255,6 +259,7 @@ def add_me_sts_to_study(area_objs: dict[str, Area], area_me: dict[str, Any], use
             raise MEGenerationError(f"Could not create ME short-term storage for area {area_name}: {e}") from e
 
 
+@track_theme(Theme.THERMAL_CAPACITY_ME)
 def add_me_thermals_to_study(area_obj: Area, thermals_me: dict[str, Any], used_files: Set[Path]) -> None:
     try:
         generate_thermal_me_clusters(area_obj, thermals_me, used_files)
@@ -330,6 +335,7 @@ def _set_me_hydro_timeseries(area_obj: Area, area_name: str, timeseries_ts: Any,
         getattr(area_obj.hydro, setter)(df)
 
 
+@track_theme(Theme.HYDRO_TIME_SERIES_ME)
 def add_me_hydro_to_study(area_objs: dict[str, Area], hydro_me: dict[str, Any], used_files: Set[Path]) -> None:
     areas_by_id = {name.lower(): area for name, area in area_objs.items()}
     for area_name, hydro_def in hydro_me.items():
@@ -401,6 +407,7 @@ def _build_p2g_terms(node: str, other_sides: list[str], efficiency_by_node: dict
     return terms
 
 
+@track_theme(Theme.CONSTRAINT_ME)
 def add_me_p2g_binding_constraints(study: Study, links_me: dict[str, Any], constraints_p2g: list[Any]) -> None:
     try:
         efficiency_by_node = {str(entry["node"]).lower(): float(entry["efficiency"]) for entry in constraints_p2g}
@@ -454,6 +461,7 @@ def _build_g2p_terms(constraint: dict[str, Any]) -> list[ConstraintTerm]:
     return terms
 
 
+@track_theme(Theme.CONSTRAINT_ME)
 def add_me_g2p_binding_constraints(study: Study, constraints_g2p: list[Any]) -> None:
     for constraint in constraints_g2p:
         constraint_name = constraint.get("name") if isinstance(constraint, dict) else None
@@ -477,6 +485,7 @@ def add_me_g2p_binding_constraints(study: Study, constraints_g2p: list[Any]) -> 
             raise MEGenerationError(f"Could not create ME G2P binding constraint {constraint_name}: {e}") from e
 
 
+@track_theme(Theme.CONSTRAINT_ME)
 def generate_me(study: Study, me_data: dict[str, Any], used_files: Set[Path]) -> None:
     start_time = time.time()
     logger.info("Processing me...", extra={"methodName": "generate_me"})

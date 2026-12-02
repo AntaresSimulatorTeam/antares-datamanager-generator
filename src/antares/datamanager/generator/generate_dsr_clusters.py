@@ -31,6 +31,7 @@ from antares.craft import (
 from antares.craft.model.area import Area
 from antares.craft.model.study import Study
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.logs.logging_setup import configure_ecs_logger, get_logger
 from antares.datamanager.utils.season_utils import SeasonManager
 
@@ -38,6 +39,7 @@ configure_ecs_logger()
 logger = get_logger(__name__)
 
 
+@track_theme(Theme.DSR)
 def generate_dsr_clusters(
     study: Study,
     area_obj: Area,
@@ -93,7 +95,7 @@ def generate_dsr_clusters(
         extra={"executionTime": round(execution_time_s, 3), "methodName": "generate_dsr_clusters"},
     )
 
-
+@track_theme(Theme.DSR_CAPACITY_MODULATION)
 def create_dsr_modulation_matrix_from_series(series: "pd.Series[Any] | None") -> pd.DataFrame:
     """
     Returns a 4-column DataFrame without column names:
@@ -170,7 +172,7 @@ def _create_dsr_binding_constraints(
         extra={"methodName": "_create_dsr_binding_constraints"},
     )
 
-
+@track_theme(Theme.DSR)
 def generate_dsr_binding_constraints(
     study: Study,
     area_name: str,
@@ -216,7 +218,7 @@ def generate_dsr_binding_constraints(
         extra={"methodName": "generate_dsr_binding_constraints"},
     )
 
-
+@track_theme(Theme.DSR)
 def create_dsr_cluster(
     area_obj: Area,
     cluster_name: str,
@@ -242,10 +244,12 @@ def create_dsr_cluster(
     thermal_cluster.set_prepro_modulation(modulation_matrix)
 
 
+@track_theme(Theme.DSR_CAPACITY_MODULATION)
 def generator_dsr_modulation_directory() -> Path:
     return settings.dsr_modulation_directory
 
 
+@track_theme(Theme.DSR_CAPACITY_MODULATION)
 def create_dsr_prepro_data_matrix(data: Dict[str, Any], first_month: Optional[Month] = None) -> pd.DataFrame:
     """
     Generates a data matrix for preprocessed DSR values.

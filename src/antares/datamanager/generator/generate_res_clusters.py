@@ -22,6 +22,7 @@ import pandas as pd
 from antares.craft.model.area import Area
 from antares.craft.model.renewable import RenewableClusterProperties, TimeSeriesInterpretation
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import RESGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
 
@@ -39,6 +40,7 @@ RES_GROUP_TO_AW = {
 }
 
 
+@track_theme(Theme.RES_TECHNOLOGY_DISTRIBUTION)
 def map_res_group_to_aw(group: str) -> str:
     normalized = str(group).strip().lower()
     if normalized in RES_GROUP_TO_AW:
@@ -51,7 +53,7 @@ def map_res_group_to_aw(group: str) -> str:
 
     raise RESGenerationError(f"Unsupported RES group '{group}'")
 
-
+@track_theme(Theme.RES_CAPACITY)
 def resolve_res_capacity_and_enabled(
     *,
     installed_power: Any,
@@ -68,7 +70,7 @@ def resolve_res_capacity_and_enabled(
     enabled = capacity > 0.0
     return capacity, enabled
 
-
+@track_theme(Theme.RES_LOAD)
 def read_res_hourly_series(
     *,
     base_dir: Path,
@@ -115,7 +117,7 @@ def read_res_hourly_series(
 
     return ts_df
 
-
+@track_theme(Theme.RES_LOAD)
 def resolve_and_validate_res_arrow_path(
     base_dir: Path,
     filename: str,
@@ -139,6 +141,7 @@ def resolve_and_validate_res_arrow_path(
     return file_path
 
 
+@track_theme(Theme.RES_ZONAL_DISTRIBUTION)
 def compute_fr_weighted_load_factor(
     *,
     techno_series_by_zone: dict[str, dict[str, pd.DataFrame]],
@@ -160,6 +163,7 @@ def compute_fr_weighted_load_factor(
     return _compute_global_weighted_series(zone_averages=zone_averages, zonal_weights=zonal_weights)
 
 
+@track_theme(Theme.RES_CAPACITY)
 def build_res_cluster_payload(
     *,
     area_name: str,
@@ -182,6 +186,7 @@ def build_res_cluster_payload(
     }
 
 
+@track_theme(Theme.RES_CAPACITY)
 def generate_res_clusters(
     area_obj: Area, area_name: str, res: dict[str, Any], used_files: Optional[Set[Path]] = None
 ) -> None:

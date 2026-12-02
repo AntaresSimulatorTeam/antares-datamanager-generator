@@ -22,6 +22,7 @@ import pandas as pd
 from antares.craft import Month, ThermalClusterProperties, ThermalClusterPropertiesUpdate
 from antares.craft.model.area import Area
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import MEGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
 from antares.datamanager.utils.season_utils import SeasonManager
@@ -36,6 +37,7 @@ NPO_WINTER_DIVISOR = 4
 MODULATION_DEF = ["marginal_cost_modulation", "market_bid_modulation", "capacity_modulation", "must_run_modulation"]
 
 
+@track_theme(Theme.THERMAL_CAPACITY)
 def calculate_min_stable_power(
     min_stable_power: float,
     cluster_modulation: list[str],
@@ -57,6 +59,7 @@ def calculate_min_stable_power(
     return round(min_stable_power, 2)
 
 
+@track_theme(Theme.THERMAL_CAPACITY)
 def generate_thermal_clusters(
     area_obj: Area,
     thermals: dict[str, Any],
@@ -92,6 +95,7 @@ def generate_thermal_clusters(
     )
 
 
+@track_theme(Theme.THERMAL_CAPACITY)
 def create_thermal_cluster_with_prepro(
     area_obj: Area,
     cluster_name: str,
@@ -130,6 +134,7 @@ def create_thermal_cluster_with_prepro(
     thermal_cluster.set_prepro_modulation(modulation_matrix)
 
 
+@track_theme(Theme.THERMAL_TECHNICAL_COMMON_PARAMETER)
 def _build_npo_max_daily(
     season_manager: SeasonManager,
     unit_count: int,
@@ -157,6 +162,7 @@ def _build_npo_max_daily(
     return npo_max_daily
 
 
+@track_theme(Theme.THERMAL_TECHNICAL_COMMON_PARAMETER)
 def create_prepro_data_matrix(data: Dict[str, Any], unit_count: int, first_month: Month | None = None) -> pd.DataFrame:
     # If no data is provided OR if critical keys are missing, return the default 365x6 matrix
     # Critical keys: fo_duration, po_duration, npo_max_winter, npo_max_summer
@@ -236,6 +242,7 @@ def generator_param_modulation_directory() -> Path:
     return settings.param_modulation_directory
 
 
+@track_theme(Theme.THERMAL_TECHNICAL_MODULATION_PARAMETER)
 def create_modulation_matrix(
     cluster_modulation: list[str], base_dir: Path | None = None, used_files: set[Path] | None = None
 ) -> pd.DataFrame:
@@ -340,6 +347,7 @@ def resolve_and_validate_res_arrow_path(
     return file_path
 
 
+@track_theme(Theme.THERMAL_CAPACITY_ME)
 def create_modulation_me_matrix(
     cluster_name: str,
     cluster_values: Any,
@@ -441,6 +449,7 @@ def create_modulation_me_matrix(
     return df
 
 
+@track_theme(Theme.THERMAL_CAPACITY_ME)
 def generate_thermal_me_clusters(
     area_obj: Area,
     thermals: dict[str, Any],
@@ -463,6 +472,7 @@ def generate_thermal_me_clusters(
         )
 
 
+@track_theme(Theme.THERMAL_CAPACITY_ME)
 def create_thermal_me_cluster(
     area_obj: Area,
     cluster_name: str,

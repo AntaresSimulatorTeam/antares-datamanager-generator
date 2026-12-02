@@ -38,6 +38,7 @@ from antares.craft import (
 )
 from antares.craft.model.study import Study
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import P2GGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
 
@@ -198,6 +199,7 @@ def _extract_hourly_series(
         ) from exc
 
 
+@track_theme(Theme.P2G_MARKET_MODULATION)
 def generate_modulation_matrix(
     modulation_file_name: str,
     modulation_name: str,
@@ -232,6 +234,7 @@ def generate_modulation_matrix(
     return pd.DataFrame(data_4cols)
 
 
+@track_theme(Theme.P2G_CAPACITY_COST)
 def generate_profile_hydro(res_clusters: Any, area_link: Any, parameters: Any) -> pd.DataFrame:
     if not isinstance(parameters, dict):
         parameters = {}
@@ -317,6 +320,7 @@ def compute_total_links_capacity(links_data: dict[str, Any] | None) -> float:
     return total
 
 
+@track_theme(Theme.P2G_CAPACITY_COST)
 def build_binding_constraint(study: Study, area_name: str, capacity: float) -> None:
     properties = BindingConstraintProperties(
         enabled=True, time_step=BindingConstraintFrequency.HOURLY, operator=BindingConstraintOperator.GREATER
@@ -333,6 +337,7 @@ def build_binding_constraint(study: Study, area_name: str, capacity: float) -> N
     )
 
 
+@track_theme(Theme.P2G_CAPACITY_COST)
 def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] | None = None) -> None:
     """
     Expected P2G JSON
@@ -467,6 +472,7 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
     )
 
 
+@track_theme(Theme.P2G_CAPACITY_COST)
 def create_p2g_links(study: Study, virtual_area: str, p2g_type: str, type_data: dict[str, Any]) -> None:
     links_data = type_data.get("links", {})
     if not isinstance(links_data, dict) or not links_data:
@@ -505,6 +511,7 @@ def _combine_h2_profiles(total_profile: pd.DataFrame | None, new_profile: pd.Dat
     )
 
 
+@track_theme(Theme.P2G_CAPACITY_COST)
 def _process_single_asservi_link(
     study: Study,
     area_name: str,
@@ -550,6 +557,7 @@ def _process_single_asservi_link(
     return link_time_series
 
 
+@track_theme(Theme.P2G_CAPACITY_COST)
 def create_p2g_asservi_links(study: Study, virtual_area: str, type_data: dict[str, Any]) -> pd.DataFrame | None:
     links_data = type_data.get("links", {})
     if not isinstance(links_data, dict) or not links_data:

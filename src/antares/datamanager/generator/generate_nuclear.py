@@ -44,6 +44,7 @@ from antares.craft.model.commons import FilterOption
 from antares.craft.model.study import Study
 from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import NuclearGenerationError
 from antares.datamanager.generator.generate_misc_timeseries import EXPECTED_HOURS, MISC_COLUMNS
 from antares.datamanager.logs.logging_setup import get_logger
@@ -135,6 +136,7 @@ def _require_keys(payload: dict[str, Any], required_keys: tuple[str, ...], conte
         raise NuclearGenerationError(f"{context} is missing required key(s): {', '.join(missing)}")
 
 
+@track_theme(Theme.NUCLEAR_FR_MODULATION)
 def generate_y_nuc_modulation_misc(area_obj: Area) -> None:
     """
     The y_nuc_modulation area has no real MISC generation. It only has a
@@ -145,6 +147,7 @@ def generate_y_nuc_modulation_misc(area_obj: Area) -> None:
     area_obj.set_misc_gen(matrix)
 
 
+@track_theme(Theme.NUCLEAR_FR_MODULATION)
 def generate_nuclear_modulation_binding_constraints(
     study: Study,
     nuclear_modulation_binding_constraints: dict[str, Any],
@@ -191,6 +194,7 @@ def generate_nuclear_modulation_binding_constraints(
     )
 
 
+@track_theme(Theme.NUCLEAR_FR_MODULATION)
 def _create_nuclear_modulation_constraint(
     study: Study,
     constraint: dict[str, Any],
@@ -253,6 +257,7 @@ def _create_nuclear_modulation_constraint(
     )
 
 
+@track_theme(Theme.NUCLEAR_FR_TALON)
 def generate_nuclear_talon_binding_constraint(
     study: Study,
     nuclear_talon_binding_constraint: dict[str, Any],
@@ -320,6 +325,7 @@ _REQUIRED_SMR_MIXAGE_KEYS = ("unit_count", "seed")
 _UNLINKED_SERIES_PLACEHOLDER = "matrix hash"
 
 
+@track_theme(Theme.NUCLEAR_FR_TS_ERP)
 def generate_nuclear_availability(
     area_obj: Area,
     nuclear_clusters: dict[str, Any],
@@ -370,6 +376,7 @@ def generate_nuclear_availability(
         )
 
 
+@track_theme(Theme.NUCLEAR_FR_TS_SMR)
 def _mix_smr_series(pool: pd.DataFrame, smr_mixage: dict[str, Any], cluster_name: str) -> pd.DataFrame:
     """
     "Mixage des chroniques" draw: the first active SMR unit maps

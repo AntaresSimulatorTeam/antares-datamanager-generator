@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.exceptions.exceptions import FlowbasedGenerationError
 from antares.datamanager.generator.generate_flowbased import EXPECTED_HOURS, FlowbasedAllocation
 from antares.datamanager.logs.logging_setup import get_logger
@@ -42,6 +43,7 @@ def _staging_directory(root: Path, study_name: str) -> Iterator[Path]:
             shutil.rmtree(staging)
 
 
+@track_theme(Theme.FLOWBASED)
 @contextmanager
 def publish_flowbased_results(
     allocation: FlowbasedAllocation,

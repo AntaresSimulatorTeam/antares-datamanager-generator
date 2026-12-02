@@ -25,6 +25,7 @@ from antares.craft import BuildingMode, GeneralParametersUpdate, StudySettingsUp
 from antares.craft.model.study import Study
 from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import Theme, track_theme
 from antares.datamanager.generator.generate_link_matrices import generate_link_capacity_df
 from antares.datamanager.logs.logging_setup import get_logger
 from antares.datamanager.models.study_data_json_model import StudyData
@@ -120,6 +121,7 @@ def _strip_zone_prefix_suffix(name_str: str, clean_zone: str) -> str:
     return name_str
 
 
+@track_theme(Theme.SCENARIO_BUILDER)
 def generate_scenario_builder(study: Study, study_data: StudyData, used_files: Set[Path]) -> None:
     """
     Introduces scenario building configuration for the study.
