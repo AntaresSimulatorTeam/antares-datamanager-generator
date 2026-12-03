@@ -36,6 +36,7 @@ from antares.craft import (
 from antares.craft.exceptions.exceptions import ReferencedObjectDeletionNotAllowed
 from antares.craft.model.area import Area
 from antares.craft.model.study import Study
+from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
 from antares.datamanager.exceptions.exceptions import FlowbasedGenerationError
 from antares.datamanager.generator.generate_link_matrices import generate_link_capacity_df
@@ -346,12 +347,6 @@ def generate_restriction_ahc_constraints(
             )
 
         study_areas = study.get_areas()
-        area_names_by_normalized_id = {}
-        for area_id, area in study_areas.items():
-            area_name = getattr(area, "name", None)
-            if not isinstance(area_name, str) or not area_name:
-                area_name = str(area_id)
-            area_names_by_normalized_id[area_name.casefold()] = area_name
         try:
             time_step = BindingConstraintFrequency(str(constraint["type"]).lower())
             operator = BindingConstraintOperator(str(constraint["operator"]).lower())
@@ -378,19 +373,18 @@ def generate_restriction_ahc_constraints(
                 raise FlowbasedGenerationError(
                     f"Invalid link {link_name!r} in restriction constraint {name!r}; expected 'area1-area2'"
                 )
-            normalized_parts = [part.casefold() for part in parts]
-            if normalized_parts[0] not in area_names_by_normalized_id:
+            normalized_parts = [transform_name_to_id(part) for part in parts]
+            if normalized_parts[0] not in study_areas:
                 raise FlowbasedGenerationError(
                     f"Area {parts[0]!r} from link {link_name!r} in restriction constraint {name!r} "
                     "does not exist in the study"
                 )
-            if normalized_parts[1] not in area_names_by_normalized_id:
+            if normalized_parts[1] not in study_areas:
                 raise FlowbasedGenerationError(
                     f"Area {parts[1]!r} from link {link_name!r} in restriction constraint {name!r} "
                     "does not exist in the study"
                 )
-            area1 = area_names_by_normalized_id[normalized_parts[0]]
-            area2 = area_names_by_normalized_id[normalized_parts[1]]
+            area1, area2 = normalized_parts
             terms.append(
                 ConstraintTerm(
                     data=LinkData(area1=area1, area2=area2),
@@ -966,9 +960,10 @@ def _pad_to_binding_constraint_hourly_rows(matrix: pd.DataFrame) -> pd.DataFrame
 def _build_constraint_terms(
     weight_row: pd.Series[Any], flowbased_data: dict[str, Any], areas: Any
 ) -> list[ConstraintTerm]:
+    """Build link terms with craft IDs, retaining only configured or existing nodes."""
     terms = []
     virtual_nodes = flowbased_data.get("virtual_nodes")
-    valid_nodes = set(virtual_nodes or ()) | set(areas or ())
+    valid_nodes = {transform_name_to_id(node) for node in set(virtual_nodes or ()) | set(areas or ())}
 
     for link_column, coefficient in weight_row.items():
         area1, separator, area2 = str(link_column).partition(".")
@@ -977,13 +972,14 @@ def _build_constraint_terms(
         if not separator or not area1 or not area2:
             raise FlowbasedGenerationError(f"Unexpected weight.txt column name '{link_column}', expected 'area1.area2'")
 
+        area1, area2 = transform_name_to_id(area1), transform_name_to_id(area2)
         # 2. Filtrage des nœuds ignorés / non présents
         if area1 not in valid_nodes or area2 not in valid_nodes:
             continue
 
         terms.append(
             ConstraintTerm(
-                data=LinkData(area1=area1.lower(), area2=area2.lower()),
+                data=LinkData(area1=area1, area2=area2),
                 weight=float(coefficient),
             )
         )

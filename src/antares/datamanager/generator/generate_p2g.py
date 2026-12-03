@@ -37,6 +37,7 @@ from antares.craft import (
     ThermalClusterProperties,
 )
 from antares.craft.model.study import Study
+from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
 from antares.datamanager.exceptions.exceptions import P2GGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
@@ -318,12 +319,13 @@ def compute_total_links_capacity(links_data: dict[str, Any] | None) -> float:
 
 
 def build_binding_constraint(study: Study, area_name: str, capacity: float) -> None:
+    """Create the fatal-band constraint using area IDs for its link term."""
     properties = BindingConstraintProperties(
         enabled=True, time_step=BindingConstraintFrequency.HOURLY, operator=BindingConstraintOperator.GREATER
     )
 
     constraint_name = P2G_FATAL_BAND_PREFIX + area_name
-    terms = [ConstraintTerm(data=LinkData(area1=area_name, area2="z_p2g_base"), weight=1)]
+    terms = [ConstraintTerm(data=LinkData(area1=transform_name_to_id(area_name), area2="z_p2g_base"), weight=1)]
     rhs = pd.DataFrame(np.full((BINDING_CONSTRAINT_HOURLY_ROWS, 1), capacity, dtype=np.float64))
     study.create_binding_constraint(
         name=str(constraint_name), properties=properties, terms=terms, greater_term_matrix=rhs

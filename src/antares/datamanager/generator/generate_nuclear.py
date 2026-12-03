@@ -152,7 +152,7 @@ def generate_nuclear_modulation_binding_constraints(
 ) -> None:
     """
     Creates the nuclear modulation binding constraints (hourly/daily/weekly) with
-    the FR nuclear clusters to their y_nuc_modulation.
+    the FR nuclear clusters to their y_nuc_modulation, using craft cluster IDs.
     """
     start_time = time.time()
     logger.info(
@@ -221,10 +221,14 @@ def _create_nuclear_modulation_constraint(
 
     fr_clusters = list(fr_standard_clusters) + (list(fr_peak_clusters) if includes_peak else [])
     terms = [
-        ConstraintTerm(data=ClusterData(area=FR_AREA_ID, cluster=cluster_id), weight=1) for cluster_id in fr_clusters
+        ConstraintTerm(data=ClusterData(area=FR_AREA_ID, cluster=transform_name_to_id(cluster_id)), weight=1)
+        for cluster_id in fr_clusters
     ]
     terms += [
-        ConstraintTerm(data=ClusterData(area=Y_NUC_MODULATION_AREA_NAME, cluster=cluster_id), weight=-coeff)
+        ConstraintTerm(
+            data=ClusterData(area=Y_NUC_MODULATION_AREA_NAME, cluster=transform_name_to_id(cluster_id)),
+            weight=-coeff,
+        )
         for cluster_id in y_nuc_modulation_clusters
     ]
 
@@ -260,7 +264,8 @@ def generate_nuclear_talon_binding_constraint(
 ) -> None:
     """
     Creates the nuclear talon binding constraint
-    FR physical nuclear production (standard clusters only, no peak, no virtual).
+    FR physical nuclear production (standard clusters only, no peak, no virtual),
+    with cluster references normalized to craft IDs.
     """
     start_time = time.time()
     logger.info(
@@ -283,7 +288,7 @@ def generate_nuclear_talon_binding_constraint(
     )
 
     terms = [
-        ConstraintTerm(data=ClusterData(area=FR_AREA_ID, cluster=cluster_id), weight=1)
+        ConstraintTerm(data=ClusterData(area=FR_AREA_ID, cluster=transform_name_to_id(cluster_id)), weight=1)
         for cluster_id in fr_standard_clusters
     ]
 

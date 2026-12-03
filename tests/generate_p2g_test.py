@@ -25,7 +25,10 @@ from antares.craft import (
     LinkData,
     LinkProperties,
     Study,
+    create_study_local,
+    read_study_local,
 )
+from antares.craft.exceptions.exceptions import BindingConstraintCreationError
 from antares.craft.model.renewable import RenewableCluster
 from antares.datamanager.exceptions.exceptions import P2GGenerationError
 from antares.datamanager.generator.generate_p2g import (
@@ -467,14 +470,15 @@ def test_compute_total_links_capacity_valid_and_mixed():
 # ---------------------------------------------------------------------------
 
 
-def test_build_binding_constraint():
+@pytest.mark.parametrize(("area_name", "area_id"), [("FR", "fr"), ("fr", "fr"), ("Fr!West", "fr west")])
+def test_build_binding_constraint(area_name, area_id):
     study = MagicMock(spec=Study)
-    build_binding_constraint(study, "FR", 300.0)
+    build_binding_constraint(study, area_name, 300.0)
 
     study.create_binding_constraint.assert_called_once()
     call_kwargs = study.create_binding_constraint.call_args.kwargs
 
-    assert call_kwargs["name"] == f"{P2G_FATAL_BAND_PREFIX}FR"
+    assert call_kwargs["name"] == f"{P2G_FATAL_BAND_PREFIX}{area_name}"
     assert call_kwargs["properties"].enabled is True
     assert call_kwargs["properties"].time_step == BindingConstraintFrequency.HOURLY
     assert call_kwargs["properties"].operator == BindingConstraintOperator.GREATER
@@ -482,11 +486,38 @@ def test_build_binding_constraint():
     terms = call_kwargs["terms"]
     assert len(terms) == 1
     assert terms[0].weight == 1
-    assert terms[0].data == LinkData(area1="FR", area2="z_p2g_base")
+    assert terms[0].data == LinkData(area1=area_id, area2="z_p2g_base")
 
     rhs = call_kwargs["greater_term_matrix"]
     assert rhs.shape == (BINDING_CONSTRAINT_HOURLY_ROWS, 1)
     assert np.all(rhs.to_numpy() == 300.0)
+
+
+def test_create_p2g_links_persists_constraint_with_area_ids(tmp_path):
+    study = create_study_local("p2g-ids", "9.2", tmp_path)
+    study.create_area(area_name="FR")
+    study.create_area(area_name="z_P2G_base")
+
+    create_p2g_links(study, "z_P2G_base", "base", {"links": {"FR": {"capacity": 1000, "fatal_band": 300}}})
+
+    reloaded = read_study_local(tmp_path / "p2g-ids")
+    constraint = next(iter(reloaded.get_binding_constraints().values()))
+    assert constraint.name == "P2G_fatalband_FR"
+    term = next(iter(constraint.get_terms().values()))
+    assert term.data == LinkData(area1="fr", area2="z_p2g_base")
+    assert term.weight == 1
+    rhs = constraint.get_greater_term_matrix()
+    assert rhs.shape == (BINDING_CONSTRAINT_HOURLY_ROWS, 1)
+    assert (rhs == 300).all(axis=None)
+
+
+def test_build_binding_constraint_rejects_missing_link(tmp_path):
+    study = create_study_local("p2g-missing", "9.2", tmp_path)
+    study.create_area(area_name="FR")
+    study.create_area(area_name="z_P2G_base")
+
+    with pytest.raises(BindingConstraintCreationError, match="Link 'fr / z_p2g_base' does not exist"):
+        build_binding_constraint(study, "FR", 300)
 
 
 # ---------------------------------------------------------------------------

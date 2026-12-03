@@ -332,14 +332,14 @@ def test_generate_flowbased_read_persists_100_constraints_in_one_batch(mock_sett
     trajectory_dir = flowbased_fixture["flowbased_root"] / "model_2024"
     names = [f"FB{i:03d}" for i in range(1, 101)]
     (trajectory_dir / WEIGHT_FILENAME).write_text(
-        "Name fr.zz_flowbased ch.fr\n" + "".join(f"{name} -1.0 1.0\n" for name in names)
+        "Name FR.zz_FlowBased CH.FR\n" + "".join(f"{name} -1.0 1.0\n" for name in names)
     )
     (trajectory_dir / SECOND_MEMBER_FILENAME).write_text(
         "Id_Day Id_Hour Name vect_b\n"
         + "".join(f"{day} 16 {name} {number * day}.0\n" for number, name in enumerate(names, 1) for day in (3, 4))
     )
     study = create_study_local("flowbased-batch", "9.2", tmp_path)
-    for name in ("fr", "ch", "zz_flowbased"):
+    for name in ("FR", "CH", "ZZ_FLOWBASED"):
         study.create_area(area_name=name)
     study.create_link(area_from="fr", area_to="zz_flowbased")
     study.create_link(area_from="ch", area_to="fr")
@@ -352,7 +352,7 @@ def test_generate_flowbased_read_persists_100_constraints_in_one_batch(mock_sett
     ):
         generate_flowbased_binding_constraints(
             study,
-            {"recalculate_ts": False, "ts_path": "flowbased/model_2024", "virtual_nodes": ["zz_flowbased"]},
+            {"recalculate_ts": False, "ts_path": "flowbased/model_2024", "virtual_nodes": ["ZZ_FLOWBASED"]},
             Month.JULY,
             1,
             set(),
@@ -504,9 +504,9 @@ def test_generate_restriction_ahc_constraints_uses_series_and_json_weights(mock_
     assert kwargs["properties"].operator == BindingConstraintOperator.LESS
     assert kwargs["properties"].group == "flowbased-restriction_ahc"
     assert [(term.data.area1, term.data.area2, term.weight) for term in kwargs["terms"]] == [
-        ("CH", "FR", 1.0),
-        ("FR", "ITN", -1.0),
-        ("FR", "zz_flowbased", 1.0),
+        ("ch", "fr", 1.0),
+        ("fr", "itn", -1.0),
+        ("fr", "zz_flowbased", 1.0),
     ]
     rhs = kwargs["less_term_matrix"]
     assert rhs.shape == (BINDING_CONSTRAINT_HOURLY_ROWS, 1)
@@ -543,7 +543,42 @@ def test_generate_restriction_ahc_constraints_accepts_links_without_fr(mock_sett
     generate_restriction_ahc_constraints(study, flowbased_data, 1, set())
 
     term = study.create_binding_constraint.call_args.kwargs["terms"][0]
-    assert (term.data.area1, term.data.area2, term.weight) == ("DE", "NL", weight)
+    assert (term.data.area1, term.data.area2, term.weight) == ("de", "nl", weight)
+
+
+@patch("antares.datamanager.generator.generate_flowbased.settings")
+def test_generate_restriction_ahc_constraints_persists_area_ids(mock_settings, tmp_path):
+    mock_settings.flowbased_directory = tmp_path
+    pd.DataFrame([10000.0] * EXPECTED_HOURS).to_csv(tmp_path / "rhs.txt", header=False, index=False)
+    study = create_study_local("restriction-ids", "9.2", tmp_path)
+    study.create_area(area_name="FR!West")
+    study.create_area(area_name="CH")
+    study.create_link(area_from="CH", area_to="FR!West")
+    data = {
+        "restriction_ahc_constraints": [
+            {
+                "name": "restriction_ahc",
+                "enabled": True,
+                "type": "hourly",
+                "operator": "less",
+                "links": [{"name": "CH-Fr!West", "weight": -2.5}],
+                "series": "rhs.txt",
+            }
+        ]
+    }
+
+    generate_restriction_ahc_constraints(study, data, 1, set())
+
+    reloaded = read_study_local(tmp_path / "restriction-ids")
+    constraint = next(iter(reloaded.get_binding_constraints().values()))
+    assert constraint.name == "restriction_ahc"
+    term = next(iter(constraint.get_terms().values()))
+    assert (term.data.area1, term.data.area2, term.weight) == ("ch", "fr west", -2.5)
+    assert constraint.properties.group == "flowbased-restriction_ahc"
+    rhs = constraint.get_less_term_matrix()
+    assert rhs.shape == (BINDING_CONSTRAINT_HOURLY_ROWS, 1)
+    assert (rhs.iloc[:EXPECTED_HOURS, 0] == 10000).all()
+    assert (rhs.iloc[EXPECTED_HOURS:, 0] == 0).all()
 
 
 @pytest.mark.parametrize("operator", list(BindingConstraintOperator))
@@ -1141,6 +1176,19 @@ def test_build_constraint_terms_filters_out_unknown_nodes():
 
     terms_by_link = {(t.data.area1, t.data.area2): t.weight for t in terms}
     assert terms_by_link == {("fr", "zz_flowbased"): -1.0, ("ch", "fr"): 1.0}
+
+
+def test_build_constraint_terms_normalizes_nodes_and_preserves_zero_weights():
+    terms = _build_constraint_terms(
+        pd.Series({"Fr!West.ZZ_FLOWBASED": 0.0, "CH.FR!West": -2.5, "UNKNOWN.FR!West": 1.0}),
+        {"virtual_nodes": ["zz_flowbased"]},
+        {"fr west": MagicMock(), "ch": MagicMock()},
+    )
+
+    assert [(term.data.area1, term.data.area2, term.weight) for term in terms] == [
+        ("fr west", "zz_flowbased", 0.0),
+        ("ch", "fr west", -2.5),
+    ]
 
 
 def test_build_constraint_terms_raises_on_malformed_column_name():
