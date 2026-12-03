@@ -27,7 +27,7 @@ import pandas as pd
 
 from antares.craft import LinkPropertiesUpdate
 from antares.craft.model.study import Study
-from antares.datamanager.core.theme_tags import Theme, track_theme
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import APIGenerationError, LinkGenerationError
 from antares.datamanager.generator.generate_link_matrices import (
     generate_constant_link_capacity_df,
@@ -37,7 +37,7 @@ from antares.datamanager.generator.generate_link_matrices import (
 logger = logging.getLogger(__name__)
 
 
-@track_theme(Theme.HYDRO_PSP_SERIES)
+@track_theme(ExecutionContext.HYDRO_PSP_SERIES)
 def get_maxpower_data(area_name: str, used_files: Set[Path]) -> tuple[float, float]:
     """
     Load maxpower data from the PSP maxpower file for a given area.
@@ -60,9 +60,10 @@ def get_maxpower_data(area_name: str, used_files: Set[Path]) -> tuple[float, flo
     )
 
     if maxpower_file is None or not maxpower_file.exists():
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "get_maxpower_data"})
         logger.warning(
-            f"PSP maxpower file not found in used files for area {area_name}, using zero capacities for PSP link",
-            extra={"methodName": "get_maxpower_data"},
+            f"PSP maxpower file not found in used files for area {area_name}, using zero capacities for PSP link", extra=extra,
         )
         return 0.0, 0.0
 
@@ -86,18 +87,21 @@ def get_maxpower_data(area_name: str, used_files: Set[Path]) -> tuple[float, flo
         if generating_col in columns_lower:
             max_generating = float(df[columns_lower[generating_col]].max())
 
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "get_maxpower_data"})
         logger.info(
-            f"Loaded PSP maxpower data for {area_name}: pumping={max_pumping}, generating={max_generating}",
-            extra={"methodName": "get_maxpower_data"},
+            f"Loaded PSP maxpower data for {area_name}: pumping={max_pumping}, generating={max_generating}", extra=extra,
         )
         return max_pumping, max_generating
 
     except Exception as e:
-        logger.error(f"Error loading PSP maxpower data for {area_name}: {e}", extra={"methodName": "get_maxpower_data"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "get_maxpower_data"})
+        logger.error(f"Error loading PSP maxpower data for {area_name}: {e}", extra=extra)
         return 0.0, 0.0
 
 
-@track_theme(Theme.HYDRO_PSP_SERIES)
+@track_theme(ExecutionContext.HYDRO_PSP_SERIES)
 def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, used_files: Set[Path]) -> None:
     """
     Create a link between a real area and its virtual PSP area with capacities from MaxPower data.
@@ -115,7 +119,9 @@ def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, u
         used_files: Set to track used files
     """
     start_time = time.time()
-    logger.info(f"Processing {real_area_name}...", extra={"methodName": "create_psp_link"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "create_psp_link"})
+    logger.info(f"Processing {real_area_name}...", extra=extra)
 
     area_from = real_area_name.lower()
     area_to = virtual_area_name.lower()
@@ -125,35 +131,42 @@ def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, u
     try:
         # a) Create link
         link = study.create_link(area_from=area_from, area_to=area_to)
-        logger.info(f"Created PSP link from {area_from} to {area_to}", extra={"methodName": "create_psp_link"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_psp_link"})
+        logger.info(f"Created PSP link from {area_from} to {area_to}", extra=extra)
 
         # b) Create and set direct capacity matrix (pumping)
         df_capacity_direct = generate_constant_link_capacity_df(max_pumping)
         link.set_capacity_direct(df_capacity_direct)
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_psp_link"})
         logger.info(
-            f"Set direct capacity ({max_pumping} MW) for PSP link {area_from}->{area_to}",
-            extra={"methodName": "create_psp_link"},
+            f"Set direct capacity ({max_pumping} MW) for PSP link {area_from}->{area_to}", extra=extra,
         )
 
         # c) Create and set indirect capacity matrix (generating)
         df_capacity_indirect = generate_constant_link_capacity_df(max_generating)
         link.set_capacity_indirect(df_capacity_indirect)
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_psp_link"})
         logger.info(
-            f"Set indirect capacity ({max_generating} MW) for PSP link {area_from}->{area_to}",
-            extra={"methodName": "create_psp_link"},
+            f"Set indirect capacity ({max_generating} MW) for PSP link {area_from}->{area_to}", extra=extra,
         )
 
         # d) Set hurdle costs to 0.01
         df_parameters = generate_link_parameters_df(0.01)
         link.update_properties(LinkPropertiesUpdate(hurdles_cost=True))
         link.set_parameters(df_parameters)
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_psp_link"})
         logger.info(
-            f"Set hurdle costs (0.01) for PSP link {area_from}->{area_to}", extra={"methodName": "create_psp_link"}
+            f"Set hurdle costs (0.01) for PSP link {area_from}->{area_to}", extra=extra
         )
 
+        extra = get_theme_for_logging() or {}
+        extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "create_psp_link"})
         logger.info(
-            f"Processing {real_area_name} completed",
-            extra={"executionTime": round(time.time() - start_time, 3), "methodName": "create_psp_link"},
+            f"Processing {real_area_name} completed", extra=extra,
         )
 
     except APIGenerationError as e:

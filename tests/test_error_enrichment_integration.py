@@ -17,7 +17,7 @@ Integration test demonstrating error enrichment with HVDC example from the issue
 import pytest
 
 from antares.datamanager.core.error_context import EnrichedError, handle_error
-from antares.datamanager.core.theme_tags import Theme, _last_captured_stack, track_theme
+from antares.datamanager.core.theme_tags import ExecutionContext, _last_captured_stack, track_theme
 
 
 def test_hvdc_error_simulation():
@@ -28,22 +28,22 @@ def test_hvdc_error_simulation():
     """
     _last_captured_stack.set([])  # Reset captured stack
 
-    @track_theme(Theme.SETTINGS)
+    @track_theme(ExecutionContext.SETTINGS)
     def generate_study(study_id: str):
         """Simulates the main generate_study function."""
         return add_links_to_study(study_id)
 
-    @track_theme(Theme.LINK)
+    @track_theme(ExecutionContext.LINK)
     def add_links_to_study(study_id: str):
         """Simulates adding links to study."""
         return generate_link_capacity_df({"hvdcnbdirect": None, "hvdcnbindirect": None})
 
-    @track_theme(Theme.LINK)
+    @track_theme(ExecutionContext.LINK)
     def generate_link_capacity_df(link_data: dict):
         """Simulates generating link capacity - where the error occurs."""
         return _generate_hvdc_ts(link_data)
 
-    @track_theme(Theme.LINK)
+    @track_theme(ExecutionContext.LINK)
     def _generate_hvdc_ts(link_data_lower: dict):
         """Simulates HVDC timeseries generation - where the actual error is raised."""
         # Simulating the error from np.minimum with None values
@@ -61,8 +61,8 @@ def test_hvdc_error_simulation():
         except Exception as e:
             enriched = handle_error(e)
 
-            # Verify theme is set to LINK (the domain where error occurred)
-            assert enriched.theme == Theme.LINK
+            # Verify executionContext is set to LINK (the domain where error occurred)
+            assert enriched.executionContext == ExecutionContext.LINK
             assert enriched.exc_type == "TypeError"
 
             # Verify call stack is properly traced
@@ -72,7 +72,7 @@ def test_hvdc_error_simulation():
 
             # Verify enriched logs data contains call stack
             logs_data = enriched.get_enriched_logs_data()
-            assert logs_data["theme"] == "LINK"
+            assert logs_data["executionContext"] == "LINK"
             assert len(logs_data["call_stack"]) == 4
             assert logs_data["call_path"] == "generate_study → add_links_to_study → generate_link_capacity_df → _generate_hvdc_ts"
 
@@ -87,12 +87,12 @@ def test_thermal_error_enrichment():
     """Test error enrichment for thermal-related errors."""
     _last_captured_stack.set([])
 
-    @track_theme(Theme.THERMAL_CAPACITY)
+    @track_theme(ExecutionContext.THERMAL_CAPACITY)
     def process_thermal_cluster(cluster_name: str):
         """Process a thermal cluster."""
         return calculate_thermal_parameters(cluster_name)
 
-    @track_theme(Theme.THERMAL_ECONOMIC_COST_PARAMETER)
+    @track_theme(ExecutionContext.THERMAL_ECONOMIC_COST_PARAMETER)
     def calculate_thermal_parameters(cluster_name: str):
         """Calculate thermal economic parameters."""
         raise ValueError(f"Invalid thermal data for cluster {cluster_name}: missing fuel cost")
@@ -103,8 +103,8 @@ def test_thermal_error_enrichment():
         except Exception as e:
             enriched = handle_error(e)
 
-            # Verify theme reflects the error location
-            assert enriched.theme == Theme.THERMAL_ECONOMIC_COST_PARAMETER
+            # Verify executionContext reflects the error location
+            assert enriched.executionContext == ExecutionContext.THERMAL_ECONOMIC_COST_PARAMETER
             user_message = enriched.get_user_message()
             assert "[THERMAL_ECONOMIC_COST_PARAMETER]" in user_message
             assert "Invalid thermal data" in user_message

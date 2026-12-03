@@ -16,8 +16,8 @@ from enum import Enum
 from typing import Any, Callable
 
 
-class Theme(Enum):
-    """Theme tags for categorizing generator functions and modules."""
+class ExecutionContext(Enum):
+    """ExecutionContext tags for categorizing generator functions and modules."""
     AREA = "AREA"
     AREA_ME = "AREA_ME"
     LINK = "LINK"
@@ -67,33 +67,39 @@ class Theme(Enum):
     THERMAL_CAPACITY_ME = "THERMAL_CAPACITY_ME"
 
 
-# ContextVar to track current theme and call stack
-_theme_stack: ContextVar[list[tuple[Theme, str]]] = ContextVar("theme_stack", default=[])
-_last_captured_stack: ContextVar[list[tuple[Theme, str]]] = ContextVar("last_captured_stack", default=[])
+# ContextVar to track current executionContext and call stack
+_theme_stack: ContextVar[list[tuple[ExecutionContext, str]]] = ContextVar("theme_stack", default=[])
+_last_captured_stack: ContextVar[list[tuple[ExecutionContext, str]]] = ContextVar("last_captured_stack", default=[])
 
 
-def get_current_theme() -> Theme | None:
-    """Get the current theme from the context stack."""
+def get_current_theme() -> ExecutionContext | None:
+    """Get the current executionContext from the context stack."""
     stack = _theme_stack.get()
     return stack[-1][0] if stack else None
 
 
-def get_current_theme_stack() -> list[tuple[Theme, str]]:
-    """Get the current theme and function call stack."""
+def get_current_theme_stack() -> list[tuple[ExecutionContext, str]]:
+    """Get the current executionContext and function call stack."""
     return _theme_stack.get().copy()
 
 
-def get_last_captured_stack() -> list[tuple[Theme, str]]:
+def get_last_captured_stack() -> list[tuple[ExecutionContext, str]]:
     """Get the last captured stack before an exception."""
     return _last_captured_stack.get().copy()
 
 
-def track_theme(theme: Theme) -> Callable:
+def get_theme_for_logging() -> dict[str, str] | None:
+    """Get the current executionContext as a dict for logging extra field."""
+    executionContext = get_current_theme()
+    return {"executionContext": executionContext.value} if executionContext else None
+
+
+def track_theme(executionContext: ExecutionContext) -> Callable:
     """
-    Decorator to track the theme and function name in the call stack.
+    Decorator to track the executionContext and function name in the call stack.
 
     Usage:
-        @track_theme(Theme.LINK)
+        @track_theme(ExecutionContext.LINK)
         def generate_link_capacity_df(link_data):
             ...
     """
@@ -102,7 +108,7 @@ def track_theme(theme: Theme) -> Callable:
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             # Create a new list (copy) to avoid modifying the shared default
             stack = _theme_stack.get().copy()
-            stack.append((theme, func.__name__))
+            stack.append((executionContext, func.__name__))
             token = _theme_stack.set(stack)
             try:
                 return func(*args, **kwargs)

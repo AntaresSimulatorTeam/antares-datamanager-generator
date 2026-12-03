@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from antares.datamanager.core.settings import settings
-from antares.datamanager.core.theme_tags import Theme, track_theme
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import FlowbasedGenerationError
 from antares.datamanager.generator.generate_flowbased import EXPECTED_HOURS, FlowbasedAllocation
 from antares.datamanager.logs.logging_setup import get_logger
@@ -35,15 +35,16 @@ def _staging_directory(root: Path, study_name: str) -> Iterator[Path]:
         yield staging
     finally:
         if (staging / "previous").exists():
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "_staging_directory"})
             logger.error(
-                f"Previous Flow-Based results retained for recovery at {staging / 'previous'}",
-                extra={"methodName": "_staging_directory"},
+                f"Previous Flow-Based results retained for recovery at {staging / 'previous'}", extra=extra,
             )
         else:
             shutil.rmtree(staging)
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 @contextmanager
 def publish_flowbased_results(
     allocation: FlowbasedAllocation,
@@ -99,9 +100,10 @@ def publish_flowbased_results(
                 try:
                     prepared.rename(destination)
                     published = True
+                    extra = get_theme_for_logging() or {}
+                    extra.update({"methodName": "publish_flowbased_results"})
                     logger.info(
-                        f"Published Flow-Based results: {destination}",
-                        extra={"methodName": "publish_flowbased_results"},
+                        f"Published Flow-Based results: {destination}", extra=extra,
                     )
                     yield destination
                 except BaseException:

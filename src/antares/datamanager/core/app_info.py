@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from pydantic import BaseModel, Field
 
 # Python 3.11+ has tomllib built-in, Python 3.10 needs tomli
@@ -57,7 +58,7 @@ def _read_build_info_from_file() -> tuple[Optional[str], Optional[str], Optional
 
         for build_info_path in possible_paths:
             if build_info_path.exists():
-                logger.debug(f"Reading build info from: {build_info_path}")
+                logger.debug(f"Reading build info from: {build_info_path}", extra=get_theme_for_logging())
                 with open(build_info_path, "r") as f:
                     data = json.load(f)
                     version = data.get("appVersion")
@@ -71,16 +72,17 @@ def _read_build_info_from_file() -> tuple[Optional[str], Optional[str], Optional
                         try:
                             commit_time = datetime.fromisoformat(commit_time_str.replace("Z", "+00:00"))
                         except ValueError as e:
-                            logger.warning(f"Failed to parse commit time '{commit_time_str}': {e}")
+                            logger.warning(f"Failed to parse commit time '{commit_time_str}': {e}", extra=get_theme_for_logging())
 
-                    logger.debug(f"Successfully read build info from {build_info_path}")
+                    logger.debug(f"Successfully read build info from {build_info_path}", extra=get_theme_for_logging())
                     return version, branch, commit_id, commit_time
     except Exception as e:
-        logger.debug(f"Could not read build info from file: {e}")
+        logger.debug(f"Could not read build info from file: {e}", extra=get_theme_for_logging())
 
     return None, None, None, None
 
 
+@track_theme(ExecutionContext.SETTINGS)
 def get_app_info() -> AppInfoModel:
     """
     Get complete application information from build-info.json and pyproject.toml.
@@ -125,12 +127,12 @@ def _read_version_from_pyproject() -> str:
             with open(pyproject_path, "rb") as f:
                 data = tomllib.load(f)
                 version = data.get("project", {}).get("version", "unknown")
-                logger.debug(f"Read version from pyproject.toml: {version}")
+                logger.debug(f"Read version from pyproject.toml: {version}", extra=get_theme_for_logging())
                 return str(version)
         else:
-            logger.warning(f"pyproject.toml not found at {pyproject_path}")
+            logger.warning(f"pyproject.toml not found at {pyproject_path}", extra=get_theme_for_logging())
             return "unknown"
 
     except Exception as e:
-        logger.warning(f"Failed to read version from pyproject.toml: {e}")
+        logger.warning(f"Failed to read version from pyproject.toml: {e}", extra=get_theme_for_logging())
         return "unknown"

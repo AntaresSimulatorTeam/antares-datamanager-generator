@@ -37,7 +37,7 @@ from antares.craft.exceptions.exceptions import ReferencedObjectDeletionNotAllow
 from antares.craft.model.area import Area
 from antares.craft.model.study import Study
 from antares.datamanager.core.settings import settings
-from antares.datamanager.core.theme_tags import Theme, track_theme
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import FlowbasedGenerationError
 from antares.datamanager.generator.generate_link_matrices import generate_link_capacity_df
 from antares.datamanager.generator.generate_res_clusters import map_res_group_to_aw
@@ -110,6 +110,7 @@ class FlowbasedFileReader:
     SECOND_MEMBER_COLUMNS = ("id_day", "id_hour", "vect_b", "name")
 
     @staticmethod
+    @track_theme(ExecutionContext.FLOWBASED)
     def read_weight_file(weight_path: Path) -> pd.DataFrame:
         """Read the PTDF coefficient table (`weight.txt`).
 
@@ -133,13 +134,15 @@ class FlowbasedFileReader:
         if "Name" not in weight_df.columns:
             raise FlowbasedGenerationError(f"Weight file {weight_path} is missing the expected 'Name' column")
 
+        extra = get_theme_for_logging() or {}
+        extra.update({"weight_path": str(weight_path), "rows": len(weight_df), "methodName": "read_weight_file"})
         logger.info(
-            "Loaded flowbased weight file",
-            extra={"weight_path": str(weight_path), "rows": len(weight_df), "methodName": "read_weight_file"},
+            "Loaded flowbased weight file", extra=extra,
         )
         return weight_df.set_index("Name")
 
     @staticmethod
+    @track_theme(ExecutionContext.FLOWBASED)
     def read_second_member_file(second_member_path: Path) -> pd.DataFrame:
         """Read the RHS lookup table (`second_member.txt`).
 
@@ -167,17 +170,17 @@ class FlowbasedFileReader:
                 f"Second member file {second_member_path} is missing column(s): {sorted(missing_columns)}"
             )
 
-        logger.info(
-            "Loaded flowbased second member file",
-            extra={
-                "second_member_path": str(second_member_path),
+        extra = get_theme_for_logging() or {}
+        extra.update({"second_member_path": str(second_member_path),
                 "rows": len(second_member_df),
-                "methodName": "read_second_member_file",
-            },
+                "methodName": "read_second_member_file",})
+        logger.info(
+            "Loaded flowbased second member file", extra=extra,
         )
         return second_member_df
 
     @staticmethod
+    @track_theme(ExecutionContext.FLOWBASED)
     def read_ts_file(ts_path: Path) -> pd.DataFrame:
         """Read the day type / domain time series (`ts.txt`).
 
@@ -215,20 +218,19 @@ class FlowbasedFileReader:
                 f"Unexpected number of rows in {ts_path}: {len(data_df)} (expected 365 daily rows or {EXPECTED_HOURS} hourly rows)"
             )
 
-        logger.info(
-            "Loaded flowbased ts file",
-            extra={
-                "ts_path": str(ts_path),
+        extra = get_theme_for_logging() or {}
+        extra.update({"ts_path": str(ts_path),
                 "rows": len(result_df),
                 "columns": result_df.shape[1],
-                "methodName": "read_ts_file",
-            },
+                "methodName": "read_ts_file",})
+        logger.info(
+            "Loaded flowbased ts file", extra=extra,
         )
 
         return result_df
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 def generate_flowbased_binding_constraints(
     study: Study, flowbased_data: dict[str, Any], first_month: Month, nb_years: Any, used_files: Set[Path]
 ) -> FlowbasedAllocation | None:
@@ -251,8 +253,10 @@ def generate_flowbased_binding_constraints(
         FlowbasedGenerationError: On any inconsistency in the flowbased input data.
     """
     start_time = time.time()
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_flowbased_binding_constraints"})
     logger.info(
-        "Processing flowbased binding constraints...", extra={"methodName": "generate_flowbased_binding_constraints"}
+        "Processing flowbased binding constraints...", extra=extra
     )
 
     trajectory_directory = _resolve_trajectory_directory(flowbased_data)
@@ -307,24 +311,24 @@ def generate_flowbased_binding_constraints(
         )
         rhs = _pad_to_binding_constraint_hourly_rows(rhs)
         constraints_by_name[constraint_name].set_less_term(rhs)
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "generate_flowbased_binding_constraints"})
         logger.info(
-            f"Created flowbased binding constraint {constraint_name}",
-            extra={"methodName": "generate_flowbased_binding_constraints"},
+            f"Created flowbased binding constraint {constraint_name}", extra=extra,
         )
 
     _wire_scenario_builder(study, group_name, n_columns, nb_years)
     generate_restriction_ahc_constraints(study, flowbased_data, nb_years, used_files)
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": round(time.time() - start_time, 3),
+            "methodName": "generate_flowbased_binding_constraints",})
     logger.info(
-        "Processing flowbased binding constraints completed",
-        extra={
-            "executionTime": round(time.time() - start_time, 3),
-            "methodName": "generate_flowbased_binding_constraints",
-        },
+        "Processing flowbased binding constraints completed", extra=extra,
     )
     return allocation
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 def generate_restriction_ahc_constraints(
     study: Study, flowbased_data: dict[str, Any], nb_years: int, used_files: Set[Path]
 ) -> None:
@@ -455,9 +459,10 @@ def generate_restriction_ahc_constraints(
             **matrix_parameter,
         )
         scenario_groups[group_name] = 1
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "generate_restriction_ahc_constraints"})
         logger.info(
-            f"Created Flow-Based restriction constraint {name}",
-            extra={"methodName": "generate_restriction_ahc_constraints"},
+            f"Created Flow-Based restriction constraint {name}", extra=extra,
         )
 
     if scenario_groups:
@@ -467,7 +472,7 @@ def generate_restriction_ahc_constraints(
 # virtual zones + hub/alegro links
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 def create_flowbased_areas_and_links(
     study: Study,
     flowbased_data: dict[str, Any],
@@ -488,12 +493,16 @@ def create_flowbased_areas_and_links(
         :param first_month:
     """
     start_time = time.time()
-    logger.info("Processing flowbased areas and links...", extra={"methodName": "create_flowbased_areas_and_links"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "create_flowbased_areas_and_links"})
+    logger.info("Processing flowbased areas and links...", extra=extra)
 
     for area_name in flowbased_data.get("virtual_nodes") or []:
         study.create_area(area_name=area_name)
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_flowbased_areas_and_links"})
         logger.info(
-            f"Created flowbased virtual area {area_name}", extra={"methodName": "create_flowbased_areas_and_links"}
+            f"Created flowbased virtual area {area_name}", extra=extra
         )
 
     interconnectors = _get_interconnector_sources(study, flowbased_data)
@@ -525,9 +534,10 @@ def create_flowbased_areas_and_links(
 
     source_links = [source_link for _, _, source_link in interconnectors.values()]
     _delete_links(study, [*source_links, *_get_direct_links(study, HUB_AREAS)])
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "create_flowbased_areas_and_links"})
     logger.info(
-        "Processing flowbased areas and links completed",
-        extra={"executionTime": round(time.time() - start_time, 3), "methodName": "create_flowbased_areas_and_links"},
+        "Processing flowbased areas and links completed", extra=extra,
     )
 
 
@@ -610,8 +620,10 @@ def _delete_links(study: Study, links: list[Any]) -> None:
             study.delete_link(link)
         except ReferencedObjectDeletionNotAllowed as exc:
             raise FlowbasedGenerationError(f"Could not delete direct link {link.id}: {exc}") from exc
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_delete_links"})
         logger.info(
-            f"Deleted direct link {link.id} (replaced by Flow-Based path)", extra={"methodName": "_delete_links"}
+            f"Deleted direct link {link.id} (replaced by Flow-Based path)", extra=extra
         )
 
 
@@ -645,9 +657,10 @@ def _create_flowbased_link(
     )
 
     if transmission_capacities != TransmissionCapacities.ENABLED:
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_create_flowbased_link"})
         logger.info(
-            f"Created flowbased link {link_name} (transmission_capacities={transmission_capacities})",
-            extra={"methodName": "_create_flowbased_link"},
+            f"Created flowbased link {link_name} (transmission_capacities={transmission_capacities})", extra=extra,
         )
         return
 
@@ -662,7 +675,9 @@ def _create_flowbased_link(
         link.set_capacity_indirect(
             generate_link_capacity_df(link_data, "indirect", 0, link_name=link_name, first_month=first_month)
         )
-    logger.info(f"Created flowbased link {link_name}", extra={"methodName": "_create_flowbased_link"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "_create_flowbased_link"})
+    logger.info(f"Created flowbased link {link_name}", extra=extra)
 
 
 def _parse_transmission_capacities(value: Any) -> TransmissionCapacities:
@@ -841,7 +856,7 @@ def _map_cluster_to_id_day_type(cluster: str, cluster_to_id_day_type: dict[str, 
     return cluster_to_id_day_type[cluster]
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 def compute_id_day_types(
     summer_model: Any,
     winter_model: Any,
@@ -858,7 +873,7 @@ def compute_id_day_types(
     return compute_flowbased_allocation(summer_model, winter_model, hub_features, type_days, first_month).id_day_types
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 def compute_flowbased_allocation(
     summer_model: Any,
     winter_model: Any,
@@ -896,7 +911,7 @@ def compute_flowbased_allocation(
 FILTER_ID_HOUR = 16
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 def build_vect_b_lookup_table(second_member: pd.DataFrame) -> dict[str, dict[int, float]]:
     """Build the full `{constraint_name: {id_day: vect_b}}` lookup for the whole file.
 
@@ -913,7 +928,7 @@ def build_vect_b_lookup_table(second_member: pd.DataFrame) -> dict[str, dict[int
     return lookup
 
 
-@track_theme(Theme.FLOWBASED)
+@track_theme(ExecutionContext.FLOWBASED)
 def build_rhs_matrix(
     id_day_types: pd.DataFrame, vect_b_lookup: dict[str, dict[int, float]], constraint_name: str
 ) -> pd.DataFrame:
@@ -1010,8 +1025,9 @@ def _wire_scenario_builder_groups(study: Study, groups: dict[str, int], nb_years
     for group_name, n_columns in groups.items():
         group_matrix = scenario_builder.binding_constraint.get_group(group_name)
         group_matrix.set_new_scenario([(year % n_columns) + 1 for year in range(nb_years)])
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_wire_scenario_builder_groups"})
         logger.info(
-            f"Wired flowbased scenario builder group={group_name} nb_years={nb_years} n_columns={n_columns}",
-            extra={"methodName": "_wire_scenario_builder_groups"},
+            f"Wired flowbased scenario builder group={group_name} nb_years={nb_years} n_columns={n_columns}", extra=extra,
         )
     study.set_scenario_builder(scenario_builder)

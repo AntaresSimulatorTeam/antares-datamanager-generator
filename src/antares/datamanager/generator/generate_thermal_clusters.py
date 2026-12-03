@@ -22,7 +22,7 @@ import pandas as pd
 from antares.craft import Month, ThermalClusterProperties, ThermalClusterPropertiesUpdate
 from antares.craft.model.area import Area
 from antares.datamanager.core.settings import settings
-from antares.datamanager.core.theme_tags import Theme, track_theme
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import MEGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
 from antares.datamanager.utils.season_utils import SeasonManager
@@ -37,7 +37,7 @@ NPO_WINTER_DIVISOR = 4
 MODULATION_DEF = ["marginal_cost_modulation", "market_bid_modulation", "capacity_modulation", "must_run_modulation"]
 
 
-@track_theme(Theme.THERMAL_CAPACITY)
+@track_theme(ExecutionContext.THERMAL_CAPACITY)
 def calculate_min_stable_power(
     min_stable_power: float,
     cluster_modulation: list[str],
@@ -53,13 +53,15 @@ def calculate_min_stable_power(
             used_files.add(cm_path)
         df_cm = pd.read_feather(cm_path)
         cm_values = df_cm.iloc[:, 0]
-        logger.info(f"CM file '{cm_file}' size: {len(cm_values)}", extra={"methodName": "calculate_min_stable_power"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "calculate_min_stable_power"})
+        logger.info(f"CM file '{cm_file}' size: {len(cm_values)}", extra=extra)
         min_cm_value = cm_values.min()
         return round(min_stable_power * min_cm_value, 2)
     return round(min_stable_power, 2)
 
 
-@track_theme(Theme.THERMAL_CAPACITY)
+@track_theme(ExecutionContext.THERMAL_CAPACITY)
 def generate_thermal_clusters(
     area_obj: Area,
     thermals: dict[str, Any],
@@ -67,13 +69,17 @@ def generate_thermal_clusters(
     used_files: set[Path] | None = None,
 ) -> None:
     start_time = time.time()
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_thermal_clusters"})
     logger.info(
-        f"Generating thermal clusters for area: {area_obj.name}", extra={"methodName": "generate_thermal_clusters"}
+        f"Generating thermal clusters for area: {area_obj.name}", extra=extra
     )
 
     # Thermals
     for cluster_name, values in thermals.items():
-        logger.info(f"Creating thermal cluster: {cluster_name}", extra={"methodName": "generate_thermal_clusters"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "generate_thermal_clusters"})
+        logger.info(f"Creating thermal cluster: {cluster_name}", extra=extra)
 
         cluster_modulation = values.get("modulation", {})
         modulation_matrix = create_modulation_matrix(cluster_modulation, used_files=used_files)
@@ -89,13 +95,14 @@ def generate_thermal_clusters(
         )
 
     execution_time_s = time.time() - start_time
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": round(execution_time_s, 3), "methodName": "generate_thermal_clusters"})
     logger.info(
-        f"Thermal clusters generation completed for area {area_obj.name}",
-        extra={"executionTime": round(execution_time_s, 3), "methodName": "generate_thermal_clusters"},
+        f"Thermal clusters generation completed for area {area_obj.name}", extra=extra,
     )
 
 
-@track_theme(Theme.THERMAL_CAPACITY)
+@track_theme(ExecutionContext.THERMAL_CAPACITY)
 def create_thermal_cluster_with_prepro(
     area_obj: Area,
     cluster_name: str,
@@ -134,7 +141,7 @@ def create_thermal_cluster_with_prepro(
     thermal_cluster.set_prepro_modulation(modulation_matrix)
 
 
-@track_theme(Theme.THERMAL_TECHNICAL_COMMON_PARAMETER)
+@track_theme(ExecutionContext.THERMAL_TECHNICAL_COMMON_PARAMETER)
 def _build_npo_max_daily(
     season_manager: SeasonManager,
     unit_count: int,
@@ -162,7 +169,7 @@ def _build_npo_max_daily(
     return npo_max_daily
 
 
-@track_theme(Theme.THERMAL_TECHNICAL_COMMON_PARAMETER)
+@track_theme(ExecutionContext.THERMAL_TECHNICAL_COMMON_PARAMETER)
 def create_prepro_data_matrix(data: Dict[str, Any], unit_count: int, first_month: Month | None = None) -> pd.DataFrame:
     # If no data is provided OR if critical keys are missing, return the default 365x6 matrix
     # Critical keys: fo_duration, po_duration, npo_max_winter, npo_max_summer
@@ -184,9 +191,10 @@ def create_prepro_data_matrix(data: Dict[str, Any], unit_count: int, first_month
     po_monthly_rate = data.get("po_monthly_rate", [])
 
     if not fo_monthly_rate or not po_monthly_rate:
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_prepro_data_matrix"})
         logger.info(
-            "fo_monthly_rate or po_monthly_rate area empty skipping modulation matrix generation.",
-            extra={"methodName": "create_prepro_data_matrix"},
+            "fo_monthly_rate or po_monthly_rate area empty skipping modulation matrix generation.", extra=extra,
         )
         return pd.DataFrame()  # empty DF
 
@@ -238,11 +246,12 @@ def create_prepro_data_matrix(data: Dict[str, Any], unit_count: int, first_month
     return df
 
 
+@track_theme(ExecutionContext.THERMAL_TECHNICAL_MODULATION_PARAMETER)
 def generator_param_modulation_directory() -> Path:
     return settings.param_modulation_directory
 
 
-@track_theme(Theme.THERMAL_TECHNICAL_MODULATION_PARAMETER)
+@track_theme(ExecutionContext.THERMAL_TECHNICAL_MODULATION_PARAMETER)
 def create_modulation_matrix(
     cluster_modulation: list[str], base_dir: Path | None = None, used_files: set[Path] | None = None
 ) -> pd.DataFrame:
@@ -255,9 +264,10 @@ def create_modulation_matrix(
         returns 8760 rows of [1, 1, 1, 0]
     """
     if not cluster_modulation:
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_modulation_matrix"})
         logger.info(
-            "cluster_modulation is empty, skipping thermal modulation matrix generation.",
-            extra={"methodName": "create_modulation_matrix"},
+            "cluster_modulation is empty, skipping thermal modulation matrix generation.", extra=extra,
         )
         data = np.tile([1, 1, 1, 0], (8760, 1))
         return pd.DataFrame(data)
@@ -271,8 +281,10 @@ def create_modulation_matrix(
 
     # If both are missing, reuse existing fallback behavior
     if cm_file is None and mr_file is None:
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_modulation_matrix"})
         logger.info(
-            "No CM or MR file found, using default modulation matrix.", extra={"methodName": "create_modulation_matrix"}
+            "No CM or MR file found, using default modulation matrix.", extra=extra
         )
         data = np.tile([1, 1, 1, 0], (8760, 1))
         return pd.DataFrame(data)
@@ -287,7 +299,9 @@ def create_modulation_matrix(
             used_files.add(cm_path)
         df_cm = pd.read_feather(cm_path)
         cm_values = df_cm.iloc[:, 0]
-        logger.info(f"CM file '{cm_file}' size: {len(cm_values)}", extra={"methodName": "create_modulation_matrix"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_modulation_matrix"})
+        logger.info(f"CM file '{cm_file}' size: {len(cm_values)}", extra=extra)
 
     # Read MR if present
     if mr_file is not None:
@@ -296,7 +310,9 @@ def create_modulation_matrix(
             used_files.add(mr_path)
         df_mr = pd.read_feather(mr_path)
         mr_values = df_mr.iloc[:, 0]
-        logger.info(f"MR file '{mr_file}' size: {len(mr_values)}", extra={"methodName": "create_modulation_matrix"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_modulation_matrix"})
+        logger.info(f"MR file '{mr_file}' size: {len(mr_values)}", extra=extra)
 
     # If both exist, row counts must match
     if cm_values is not None and mr_values is not None:
@@ -316,10 +332,13 @@ def create_modulation_matrix(
         assert cm_values is not None
         df = pd.DataFrame([[1, 1, cm, 0] for cm in cm_values])
 
-    logger.info(f"Final DataFrame shape: {df.shape}", extra={"methodName": "create_modulation_matrix"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "create_modulation_matrix"})
+    logger.info(f"Final DataFrame shape: {df.shape}", extra=extra)
     return df
 
 
+@track_theme(ExecutionContext.THERMAL_CAPACITY_ME)
 def thermal_me_modulation_output_directory() -> Path:
     return settings.thermal_me_modulation_output_directory
 
@@ -347,7 +366,7 @@ def resolve_and_validate_res_arrow_path(
     return file_path
 
 
-@track_theme(Theme.THERMAL_CAPACITY_ME)
+@track_theme(ExecutionContext.THERMAL_CAPACITY_ME)
 def create_modulation_me_matrix(
     cluster_name: str,
     cluster_values: Any,
@@ -371,9 +390,10 @@ def create_modulation_me_matrix(
     cluster_modulation = cluster_values.get("modulation", {})
 
     if cluster_modulation is None:
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_modulation_me_matrix"})
         logger.info(
-            "cluster_modulation is empty, skipping thermal modulation matrix generation.",
-            extra={"methodName": "create_modulation_me_matrix"},
+            "cluster_modulation is empty, skipping thermal modulation matrix generation.", extra=extra,
         )
         data = np.tile([1, 1, 1, 0], (8760, 1))
         return pd.DataFrame(data)
@@ -400,8 +420,10 @@ def create_modulation_me_matrix(
                 raise ValueError(f"Colonne '{column_name}' introuvable dans '{file_path}'")
 
             val = df[column_name]
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "create_modulation_me_matrix"})
             logger.info(
-                f"{val_key} file '{file_path}' size: {len(val)}", extra={"methodName": "create_modulation_me_matrix"}
+                f"{val_key} file '{file_path}' size: {len(val)}", extra=extra
             )
 
         resolved_values.append(val)
@@ -445,11 +467,13 @@ def create_modulation_me_matrix(
     # 3. Création du DataFrame final (matrice num_rows x 4)
     df = pd.DataFrame(np.column_stack(cols))
 
-    logger.info(f"Final DataFrame shape: {df.shape}", extra={"methodName": "create_modulation_me_matrix"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "create_modulation_me_matrix"})
+    logger.info(f"Final DataFrame shape: {df.shape}", extra=extra)
     return df
 
 
-@track_theme(Theme.THERMAL_CAPACITY_ME)
+@track_theme(ExecutionContext.THERMAL_CAPACITY_ME)
 def generate_thermal_me_clusters(
     area_obj: Area,
     thermals: dict[str, Any],
@@ -457,8 +481,10 @@ def generate_thermal_me_clusters(
 ) -> None:
     # Thermals
     for cluster_name, values in thermals.items():
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "generate_thermal_me_clusters"})
         logger.info(
-            f"Creating thermal ME cluster: {cluster_name}", extra={"methodName": "generate_thermal_me_clusters"}
+            f"Creating thermal ME cluster: {cluster_name}", extra=extra
         )
 
         modulation_matrix = create_modulation_me_matrix(cluster_name, values, used_files=used_files)
@@ -472,7 +498,7 @@ def generate_thermal_me_clusters(
         )
 
 
-@track_theme(Theme.THERMAL_CAPACITY_ME)
+@track_theme(ExecutionContext.THERMAL_CAPACITY_ME)
 def create_thermal_me_cluster(
     area_obj: Area,
     cluster_name: str,
