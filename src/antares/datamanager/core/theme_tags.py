@@ -70,6 +70,7 @@ class ExecutionContext(Enum):
 # ContextVar to track current executionContext and call stack
 _theme_stack: ContextVar[list[tuple[ExecutionContext, str]]] = ContextVar("theme_stack", default=[])
 _last_captured_stack: ContextVar[list[tuple[ExecutionContext, str]]] = ContextVar("last_captured_stack", default=[])
+_study_id: ContextVar[str | None] = ContextVar("study_id", default=None)
 
 
 def get_current_theme() -> ExecutionContext | None:
@@ -89,9 +90,25 @@ def get_last_captured_stack() -> list[tuple[ExecutionContext, str]]:
 
 
 def get_theme_for_logging() -> dict[str, str] | None:
-    """Get the current executionContext as a dict for logging extra field."""
+    """Get the current executionContext and studyId as a dict for logging extra field."""
+    result: dict[str, str] = {}
     executionContext = get_current_theme()
-    return {"executionContext": executionContext.value} if executionContext else None
+    if executionContext:
+        result["executionContext"] = executionContext.value
+    study_id = get_study_id()
+    if study_id:
+        result["studyId"] = study_id
+    return result if result else None
+
+
+def set_study_id(study_id: str | None) -> None:
+    """Set the current study ID in the context."""
+    _study_id.set(study_id)
+
+
+def get_study_id() -> str | None:
+    """Get the current study ID from the context."""
+    return _study_id.get()
 
 
 def track_theme(executionContext: ExecutionContext) -> Callable:
