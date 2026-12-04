@@ -182,7 +182,7 @@ def generate_scenario_builder(study: Study, study_data: StudyData, used_files: S
         "Scenario builder configuration applied to the study.", extra=extra
     )
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "generate_scenario_builder"})
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_scenario_builder"})
     logger.info(
         "Processing generate_scenario_builder completed", extra=extra,
     )

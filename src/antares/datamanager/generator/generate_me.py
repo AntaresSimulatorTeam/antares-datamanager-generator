@@ -517,7 +517,7 @@ def generate_me(study: Study, me_data: dict[str, Any], used_files: Set[Path]) ->
         add_me_g2p_binding_constraints(study, constraints_g2p)
 
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "generate_me"})
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_me"})
     logger.info(
         "Processing me completed", extra=extra,
     )

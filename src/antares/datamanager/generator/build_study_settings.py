@@ -137,7 +137,7 @@ def build_study_settings(settings_dict: dict[str, Any], study_data: StudyData) -
         )
 
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "build_study_settings"})
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "build_study_settings"})
     logger.info(
         "Processing study settings completed", extra=extra,
     )

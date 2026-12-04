@@ -118,7 +118,7 @@ def generate_hydro(
 
     execution_time_s = time.time() - start_time
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(execution_time_s, 3), "methodName": "generate_hydro"})
+    extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_hydro"})
     logger.info(
         f"Hydro generation completed for area {resolved_area_name}", extra=extra,
     )

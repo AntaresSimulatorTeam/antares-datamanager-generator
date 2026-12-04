@@ -164,7 +164,7 @@ def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, u
         )
 
         extra = get_theme_for_logging() or {}
-        extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "create_psp_link"})
+        extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "create_psp_link"})
         logger.info(
             f"Processing {real_area_name} completed", extra=extra,
         )

@@ -135,7 +135,7 @@ class FlowbasedFileReader:
             raise FlowbasedGenerationError(f"Weight file {weight_path} is missing the expected 'Name' column")
 
         extra = get_theme_for_logging() or {}
-        extra.update({"weight_path": str(weight_path), "rows": len(weight_df), "methodName": "read_weight_file"})
+        extra.update({"weight_path": str(weight_path), "rows": str(len(weight_df)), "methodName": "read_weight_file"})
         logger.info(
             "Loaded flowbased weight file", extra=extra,
         )
@@ -172,7 +172,7 @@ class FlowbasedFileReader:
 
         extra = get_theme_for_logging() or {}
         extra.update({"second_member_path": str(second_member_path),
-                "rows": len(second_member_df),
+                "rows": str(len(second_member_df)),
                 "methodName": "read_second_member_file",})
         logger.info(
             "Loaded flowbased second member file", extra=extra,
@@ -220,8 +220,8 @@ class FlowbasedFileReader:
 
         extra = get_theme_for_logging() or {}
         extra.update({"ts_path": str(ts_path),
-                "rows": len(result_df),
-                "columns": result_df.shape[1],
+                "rows": str(len(result_df)),
+                "columns": str(result_df.shape[1]),
                 "methodName": "read_ts_file",})
         logger.info(
             "Loaded flowbased ts file", extra=extra,
@@ -320,7 +320,7 @@ def generate_flowbased_binding_constraints(
     _wire_scenario_builder(study, group_name, n_columns, nb_years)
     generate_restriction_ahc_constraints(study, flowbased_data, nb_years, used_files)
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3),
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)),
             "methodName": "generate_flowbased_binding_constraints",})
     logger.info(
         "Processing flowbased binding constraints completed", extra=extra,
@@ -535,7 +535,7 @@ def create_flowbased_areas_and_links(
     source_links = [source_link for _, _, source_link in interconnectors.values()]
     _delete_links(study, [*source_links, *_get_direct_links(study, HUB_AREAS)])
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "create_flowbased_areas_and_links"})
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "create_flowbased_areas_and_links"})
     logger.info(
         "Processing flowbased areas and links completed", extra=extra,
     )

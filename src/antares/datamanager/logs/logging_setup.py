@@ -136,7 +136,7 @@ def log_execution_time(study_id: str | None = None) -> Callable[[F], F]:
                 execution_time_s = end_time - start_time
                 extra = get_theme_for_logging() or {}
                 extra.update({
-                    "executionTime": round(execution_time_s, 3),
+                    "executionTime": str(round(execution_time_s, 3)),
                     "function_name": func.__name__,
                 })
                 if study_id:

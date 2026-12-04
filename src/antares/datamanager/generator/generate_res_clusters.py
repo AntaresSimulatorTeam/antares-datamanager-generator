@@ -239,7 +239,7 @@ def generate_res_clusters(
 
     if not res:
         extra = get_theme_for_logging() or {}
-        extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "generate_res_clusters"})
+        extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_res_clusters"})
         logger.info(
             f"Processing {area_name} completed", extra=extra,
         )
@@ -273,7 +273,7 @@ def generate_res_clusters(
         )
 
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "generate_res_clusters"})
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_res_clusters"})
     logger.info(
         f"Processing {area_name} completed", extra=extra,
     )

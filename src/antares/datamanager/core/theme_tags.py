@@ -13,7 +13,9 @@
 import functools
 from contextvars import ContextVar
 from enum import Enum
-from typing import Any, Callable
+from typing import Any, Callable, TypeVar
+
+F = TypeVar("F", bound=Callable[..., Any])
 
 
 class ExecutionContext(Enum):
@@ -111,7 +113,7 @@ def get_study_id() -> str | None:
     return _study_id.get()
 
 
-def track_theme(executionContext: ExecutionContext) -> Callable:
+def track_theme(executionContext: ExecutionContext) -> Callable[[F], F]:
     """
     Decorator to track the executionContext and function name in the call stack.
 
@@ -120,7 +122,7 @@ def track_theme(executionContext: ExecutionContext) -> Callable:
         def generate_link_capacity_df(link_data):
             ...
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: F) -> F:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             # Create a new list (copy) to avoid modifying the shared default
@@ -138,5 +140,5 @@ def track_theme(executionContext: ExecutionContext) -> Callable:
             finally:
                 # Reset to the previous stack
                 _theme_stack.reset(token)
-        return wrapper
+        return wrapper  # type: ignore[return-value]
     return decorator

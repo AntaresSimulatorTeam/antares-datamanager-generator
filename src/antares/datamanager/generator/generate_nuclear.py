@@ -187,7 +187,7 @@ def generate_nuclear_modulation_binding_constraints(
         )
 
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3),
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)),
             "methodName": "generate_nuclear_modulation_binding_constraints",})
     logger.info(
         "Processing nuclear modulation binding constraints completed", extra=extra,
@@ -312,7 +312,7 @@ def generate_nuclear_talon_binding_constraint(
         f"Created nuclear talon binding constraint {NUCLEAR_TALON_CONSTRAINT_NAME}", extra=extra,
     )
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3),
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)),
             "methodName": "generate_nuclear_talon_binding_constraint",})
     logger.info(
         "Processing nuclear talon binding constraint completed", extra=extra,

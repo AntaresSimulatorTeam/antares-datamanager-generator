@@ -97,7 +97,7 @@ def generate_dsr_clusters(
 
     execution_time_s = time.time() - start_time
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(execution_time_s, 3), "methodName": "generate_dsr_clusters"})
+    extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_dsr_clusters"})
     logger.info(
         f"DSR clusters generation completed for area {area_obj.name}", extra=extra,
     )

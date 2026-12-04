@@ -477,7 +477,7 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
         logger.info(f"Created P2G virtual area {virtual_area}", extra=extra)
 
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "generate_p2g"})
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_p2g"})
     logger.info(
         "Processing p2g completed", extra=extra,
     )

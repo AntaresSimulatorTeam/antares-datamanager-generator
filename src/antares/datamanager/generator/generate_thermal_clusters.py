@@ -96,7 +96,7 @@ def generate_thermal_clusters(
 
     execution_time_s = time.time() - start_time
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(execution_time_s, 3), "methodName": "generate_thermal_clusters"})
+    extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_thermal_clusters"})
     logger.info(
         f"Thermal clusters generation completed for area {area_obj.name}", extra=extra,
     )

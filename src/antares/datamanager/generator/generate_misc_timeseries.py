@@ -63,7 +63,7 @@ def generate_misc_timeseries(
         )
     area_obj.set_misc_gen(matrix)
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": round(time.time() - start_time, 3), "methodName": "generate_misc_timeseries"})
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_misc_timeseries"})
     logger.info(
         f"Processing {area_name} completed", extra=extra,
     )

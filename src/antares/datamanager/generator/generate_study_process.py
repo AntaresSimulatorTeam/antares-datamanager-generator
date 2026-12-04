@@ -152,7 +152,7 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
                 result["flowbased_results_path"] = str(results_path)
             extra = get_theme_for_logging() or {}
             extra.update({"studyId": study_id,
-                    "executionTime": round(execution_time_s, 3),
+                    "executionTime": str(round(execution_time_s, 3)),
                     "methodName": "generate_study",})
             logger.info(
                 f"Study {study_data.name} generation completed successfully", extra=extra,
@@ -338,7 +338,7 @@ def read_study_data_from_json(study_id: str) -> StudyData:
 
     extra = get_theme_for_logging() or {}
     extra.update({"studyId": study_id,
-            "executionTime": round(time.time() - start_time, 3),
+            "executionTime": str(round(time.time() - start_time, 3)),
             "methodName": "read_study_data_from_json",})
     logger.info(
         f"Study data loaded successfully for {study_name}", extra=extra,
@@ -418,7 +418,7 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
     start_time = time.time()
     path_to_load_directory = generator_load_directory()
     extra = get_theme_for_logging() or {}
-    extra.update({"studyId": study_id, "methodName": "add_areas_to_study"})
+    extra.update({"studyId": study_id or "", "methodName": "add_areas_to_study"})
     logger.info(
         f"Adding areas to study: {list(study_data.areas.keys())}", extra=extra,
     )
@@ -472,7 +472,7 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
             _generate_area_hydro(study, area_obj, area_name, hydro, used_files)
 
             extra = get_theme_for_logging() or {}
-            extra.update({"studyId": study_id, "methodName": "add_areas_to_study"})
+            extra.update({"studyId": study_id or "", "methodName": "add_areas_to_study"})
             logger.info(
                 f"Successfully created area for {area_name}", extra=extra,
             )
@@ -481,7 +481,7 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
 
     execution_time_s = time.time() - start_time
     extra = get_theme_for_logging() or {}
-    extra.update({"studyId": study_id, "executionTime": round(execution_time_s, 3), "methodName": "add_areas_to_study"})
+    extra.update({"studyId": study_id or "", "executionTime": str(round(execution_time_s, 3)), "methodName": "add_areas_to_study"})
     logger.info(
         "All areas added to study", extra=extra,
     )
@@ -493,7 +493,7 @@ def add_links_to_study(
 ) -> None:
     start_time = time.time()
     extra = get_theme_for_logging() or {}
-    extra.update({"studyId": study_id, "methodName": "add_links_to_study"})
+    extra.update({"studyId": study_id or "", "methodName": "add_links_to_study"})
     logger.info("Adding links to study", extra=extra)
     for key, link_data in links.items():
         area_from, area_to = key.lower().split("/")
@@ -527,7 +527,7 @@ def add_links_to_study(
                 link.update_properties(LinkPropertiesUpdate(hurdles_cost=True))
                 link.set_parameters(df_parameters)
             extra = get_theme_for_logging() or {}
-            extra.update({"studyId": study_id, "methodName": "add_links_to_study"})
+            extra.update({"studyId": study_id or "", "methodName": "add_links_to_study"})
             logger.info(
                 f"Called create_link for: {area_from} and {area_to}", extra=extra,
             )
@@ -536,7 +536,7 @@ def add_links_to_study(
 
     execution_time_s = time.time() - start_time
     extra = get_theme_for_logging() or {}
-    extra.update({"studyId": study_id, "executionTime": round(execution_time_s, 3), "methodName": "add_links_to_study"})
+    extra.update({"studyId": study_id or "", "executionTime": str(round(execution_time_s, 3)), "methodName": "add_links_to_study"})
     logger.info(
         "All links added to study", extra=extra,
     )
@@ -567,7 +567,7 @@ def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
         execution_compression_time_s = time.time() - start_time
         extra = get_theme_for_logging() or {}
         extra.update({"studyId": study_id,
-                "executionTime": round(execution_compression_time_s, 3),
+                "executionTime": str(round(execution_compression_time_s, 3)),
                 "methodName": "_package_and_upload_local_study",})
         logger.info(
             f"Study compressed to: {archive_path}", extra=extra,
@@ -580,7 +580,7 @@ def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
         execution_upload_time_s = time.time() - start_time
         extra = get_theme_for_logging() or {}
         extra.update({"studyId": study_id,
-                "executionTime": round(execution_upload_time_s, 3),
+                "executionTime": str(round(execution_upload_time_s, 3)),
                 "methodName": "_package_and_upload_local_study",})
         logger.info(
             "Study uploaded to Antares Web.", extra=extra,
