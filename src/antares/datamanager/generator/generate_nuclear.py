@@ -44,6 +44,7 @@ from antares.craft.model.commons import FilterOption
 from antares.craft.model.study import Study
 from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import NuclearGenerationError
 from antares.datamanager.generator.generate_misc_timeseries import EXPECTED_HOURS, MISC_COLUMNS
 from antares.datamanager.logs.logging_setup import get_logger
@@ -135,6 +136,7 @@ def _require_keys(payload: dict[str, Any], required_keys: tuple[str, ...], conte
         raise NuclearGenerationError(f"{context} is missing required key(s): {', '.join(missing)}")
 
 
+@track_theme(ExecutionContext.NUCLEAR_FR_MODULATION)
 def generate_y_nuc_modulation_misc(area_obj: Area) -> None:
     """
     The y_nuc_modulation area has no real MISC generation. It only has a
@@ -145,6 +147,7 @@ def generate_y_nuc_modulation_misc(area_obj: Area) -> None:
     area_obj.set_misc_gen(matrix)
 
 
+@track_theme(ExecutionContext.NUCLEAR_FR_MODULATION)
 def generate_nuclear_modulation_binding_constraints(
     study: Study,
     nuclear_modulation_binding_constraints: dict[str, Any],
@@ -155,9 +158,11 @@ def generate_nuclear_modulation_binding_constraints(
     the FR nuclear clusters to their y_nuc_modulation, using craft cluster IDs.
     """
     start_time = time.time()
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_nuclear_modulation_binding_constraints"})
     logger.info(
         "Processing nuclear modulation binding constraints...",
-        extra={"methodName": "generate_nuclear_modulation_binding_constraints"},
+        extra=extra,
     )
 
     _require_keys(nuclear_modulation_binding_constraints, _REQUIRED_MODULATION_KEYS, "nuclear_modulation")
@@ -182,15 +187,20 @@ def generate_nuclear_modulation_binding_constraints(
             used_files=used_files,
         )
 
+    extra = get_theme_for_logging() or {}
+    extra.update(
+        {
+            "executionTime": str(round(time.time() - start_time, 3)),
+            "methodName": "generate_nuclear_modulation_binding_constraints",
+        }
+    )
     logger.info(
         "Processing nuclear modulation binding constraints completed",
-        extra={
-            "executionTime": round(time.time() - start_time, 3),
-            "methodName": "generate_nuclear_modulation_binding_constraints",
-        },
+        extra=extra,
     )
 
 
+@track_theme(ExecutionContext.NUCLEAR_FR_MODULATION)
 def _create_nuclear_modulation_constraint(
     study: Study,
     constraint: dict[str, Any],
@@ -251,12 +261,15 @@ def _create_nuclear_modulation_constraint(
             terms=terms,
             less_term_matrix=term_matrix,
         )
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "_create_nuclear_modulation_constraint"})
     logger.info(
         f"Created nuclear modulation binding constraint {name}",
-        extra={"methodName": "_create_nuclear_modulation_constraint"},
+        extra=extra,
     )
 
 
+@track_theme(ExecutionContext.NUCLEAR_FR_TALON)
 def generate_nuclear_talon_binding_constraint(
     study: Study,
     nuclear_talon_binding_constraint: dict[str, Any],
@@ -268,9 +281,11 @@ def generate_nuclear_talon_binding_constraint(
     with cluster references normalized to craft IDs.
     """
     start_time = time.time()
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_nuclear_talon_binding_constraint"})
     logger.info(
         "Processing nuclear talon binding constraint...",
-        extra={"methodName": "generate_nuclear_talon_binding_constraint"},
+        extra=extra,
     )
 
     _require_keys(nuclear_talon_binding_constraint, _REQUIRED_TALON_KEYS, "nuclear_talon")
@@ -304,16 +319,22 @@ def generate_nuclear_talon_binding_constraint(
         terms=terms,
         greater_term_matrix=greater_term_matrix,
     )
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_nuclear_talon_binding_constraint"})
     logger.info(
         f"Created nuclear talon binding constraint {NUCLEAR_TALON_CONSTRAINT_NAME}",
-        extra={"methodName": "generate_nuclear_talon_binding_constraint"},
+        extra=extra,
+    )
+    extra = get_theme_for_logging() or {}
+    extra.update(
+        {
+            "executionTime": str(round(time.time() - start_time, 3)),
+            "methodName": "generate_nuclear_talon_binding_constraint",
+        }
     )
     logger.info(
         "Processing nuclear talon binding constraint completed",
-        extra={
-            "executionTime": round(time.time() - start_time, 3),
-            "methodName": "generate_nuclear_talon_binding_constraint",
-        },
+        extra=extra,
     )
 
 
@@ -325,6 +346,7 @@ _REQUIRED_SMR_MIXAGE_KEYS = ("unit_count", "seed")
 _UNLINKED_SERIES_PLACEHOLDER = "matrix hash"
 
 
+@track_theme(ExecutionContext.NUCLEAR_FR_TS_ERP)
 def generate_nuclear_availability(
     area_obj: Area,
     nuclear_clusters: dict[str, Any],
@@ -369,12 +391,15 @@ def generate_nuclear_availability(
             ThermalClusterPropertiesUpdate(gen_ts=LocalTSGenerationBehavior.FORCE_NO_GENERATION)
         )
         thermal_cluster.set_series(final_series)
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "generate_nuclear_availability"})
         logger.info(
             f"Applied nuclear availability series to cluster {cluster_name}",
-            extra={"methodName": "generate_nuclear_availability"},
+            extra=extra,
         )
 
 
+@track_theme(ExecutionContext.NUCLEAR_FR_TS_SMR)
 def _mix_smr_series(pool: pd.DataFrame, smr_mixage: dict[str, Any], cluster_name: str) -> pd.DataFrame:
     """
     "Mixage des chroniques" draw: the first active SMR unit maps

@@ -17,12 +17,14 @@ import pandas as pd
 
 from sklearn_pmml_model.ensemble import PMMLForestClassifier
 
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import PmmlModelError
 from antares.datamanager.logs.logging_setup import get_logger
 
 logger = get_logger(__name__)
 
 
+@track_theme(ExecutionContext.RES_TECHNOLOGY_DISTRIBUTION)
 def load_forest_model(pmml_path: Path) -> PMMLForestClassifier:
     """Load a Random Forest classifier from R pmml package
 
@@ -40,10 +42,13 @@ def load_forest_model(pmml_path: Path) -> PMMLForestClassifier:
     except (OSError, ET.ParseError, KeyError, ValueError) as exc:
         raise PmmlModelError(f"Could not load PMML model from {pmml_path}: {exc}") from exc
 
-    logger.info("Loaded PMML random forest model", extra={"pmml_path": str(pmml_path)})
+    extra = get_theme_for_logging() or {}
+    extra.update({"pmml_path": str(pmml_path)})
+    logger.info("Loaded PMML random forest model", extra=extra)
     return model
 
 
+@track_theme(ExecutionContext.RES_TECHNOLOGY_DISTRIBUTION)
 def predict_cluster(model: PMMLForestClassifier, features: dict[str, float]) -> str:
     """Predict the weather cluster label for a single set of features.
 
@@ -65,6 +70,7 @@ def predict_cluster(model: PMMLForestClassifier, features: dict[str, float]) -> 
     return str(prediction[0])
 
 
+@track_theme(ExecutionContext.RES_TECHNOLOGY_DISTRIBUTION)
 def predict_clusters_batch(model: PMMLForestClassifier, features_df: pd.DataFrame) -> list[str]:
     """Predict the weather cluster label for many rows of features at once.
 

@@ -17,6 +17,7 @@ import pandas as pd
 
 from antares.craft import Month
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import ExecutionContext, track_theme
 from antares.datamanager.utils.season_utils import SeasonManager
 from antares.datamanager.utils.seed_factory import SeedFactory
 from antares.tsgen.duration_generator import ProbabilityLaw
@@ -32,6 +33,7 @@ def _get_hvdc_capacity(link_data_lower: dict[str, Any], mode: str) -> float | No
     return hvdc_mw_direct if mode.lower() == "direct" else hvdc_mw_indirect
 
 
+@track_theme(ExecutionContext.LINK)
 def _generate_hvdc_ts(link_data_lower: dict[str, Any], mode: str, seed_tsgen_link: int, link_name: str) -> pd.DataFrame:
     """
     Generate random time series for 100% HVDC links.
@@ -95,6 +97,7 @@ def _generate_hvdc_ts(link_data_lower: dict[str, Any], mode: str, seed_tsgen_lin
     return pd.DataFrame(data)
 
 
+@track_theme(ExecutionContext.LINK)
 def generate_link_capacity_df(
     link_data: dict[str, int],
     mode: str,
@@ -206,6 +209,7 @@ def generate_link_capacity_df(
     return hvac_ts
 
 
+@track_theme(ExecutionContext.LINK)
 def generate_link_parameters_df(hurdle_cost: float) -> pd.DataFrame:
     """
     Generate a DataFrame for link parameters.

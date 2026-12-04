@@ -20,6 +20,8 @@ import time
 from datetime import datetime
 from typing import Any, Callable, TypeVar
 
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
+
 ECS_VERSION = "1.6.0"
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -95,6 +97,7 @@ class ECSJSONFormatter(logging.Formatter):
         return json.dumps(payload, default=str, ensure_ascii=False)
 
 
+@track_theme(ExecutionContext.SETTINGS)
 def configure_ecs_logger(level: int = logging.INFO) -> None:
     root = logging.getLogger()
     if root.handlers:
@@ -105,10 +108,12 @@ def configure_ecs_logger(level: int = logging.INFO) -> None:
     root.addHandler(handler)
 
 
+@track_theme(ExecutionContext.SETTINGS)
 def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(name)
 
 
+@track_theme(ExecutionContext.SETTINGS)
 def log_execution_time(study_id: str | None = None) -> Callable[[F], F]:
     """
     Decorator to measure and log the execution time of a function.
@@ -129,10 +134,13 @@ def log_execution_time(study_id: str | None = None) -> Callable[[F], F]:
             finally:
                 end_time = time.perf_counter()
                 execution_time_s = end_time - start_time
-                extra = {
-                    "executionTime": round(execution_time_s, 3),
-                    "function_name": func.__name__,
-                }
+                extra = get_theme_for_logging() or {}
+                extra.update(
+                    {
+                        "executionTime": str(round(execution_time_s, 3)),
+                        "function_name": func.__name__,
+                    }
+                )
                 if study_id:
                     extra["studyId"] = study_id
                 logger.info(f"Function {func.__name__} executed", extra=extra)

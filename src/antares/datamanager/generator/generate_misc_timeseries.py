@@ -21,6 +21,7 @@ import pandas as pd
 
 from antares.craft.model.area import Area
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import MiscGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
 
@@ -46,11 +47,14 @@ GROUP_TO_COLUMN = {
 }
 
 
+@track_theme(ExecutionContext.MISC_CAPACITY)
 def generate_misc_timeseries(
     area_obj: Area, area_name: str, misc: dict[str, Any], used_files: Optional[Set[Path]] = None
 ) -> None:
     start_time = time.time()
-    logger.info(f"Processing {area_name}...", extra={"methodName": "generate_misc_timeseries"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_misc_timeseries"})
+    logger.info(f"Processing {area_name}...", extra=extra)
 
     matrix = build_misc_timeseries_matrix(area_name, misc, used_files=used_files)
     if matrix.shape[1] != len(MISC_COLUMNS):
@@ -58,12 +62,15 @@ def generate_misc_timeseries(
             f"Invalid MISC matrix width for area='{area_name}': expected {len(MISC_COLUMNS)}, got {matrix.shape[1]}"
         )
     area_obj.set_misc_gen(matrix)
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_misc_timeseries"})
     logger.info(
         f"Processing {area_name} completed",
-        extra={"executionTime": round(time.time() - start_time, 3), "methodName": "generate_misc_timeseries"},
+        extra=extra,
     )
 
 
+@track_theme(ExecutionContext.MISC_CAPACITY)
 def build_misc_timeseries_matrix(
     area_name: str, misc: dict[str, Any], used_files: Optional[Set[Path]] = None
 ) -> pd.DataFrame:
@@ -100,11 +107,13 @@ def build_misc_timeseries_matrix(
         matrix[target_column] += normalized_load_factor * capacity
 
     if unmapped_groups_found:
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "build_misc_timeseries_matrix"})
         logger.debug(
             "Ignored MISC groups for area=%s groups=%s",
             area_name,
             sorted(unmapped_groups_found),
-            extra={"methodName": "build_misc_timeseries_matrix"},
+            extra=extra,
         )
 
     return matrix

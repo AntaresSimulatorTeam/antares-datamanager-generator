@@ -36,6 +36,7 @@ from antares.craft.model.area import Area, AreaProperties, AreaUi
 from antares.craft.model.study import Study
 from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import MEGenerationError
 from antares.datamanager.generator.generate_hydro import set_hydro_allocation
 from antares.datamanager.generator.generate_link_matrices import generate_constant_link_capacity_df
@@ -164,6 +165,7 @@ def _set_me_area_loads(area_obj: Area, loads: list[str], load_directory: Path, u
         used_files.add(load_path)
 
 
+@track_theme(ExecutionContext.AREA_ME)
 def add_me_areas_to_study(study: Study, area_me: dict[str, Any], used_files: Set[Path]) -> dict[str, Area]:
     load_directory = settings.load_output_directory
     area_objs: dict[str, Area] = {}
@@ -179,7 +181,9 @@ def add_me_areas_to_study(study: Study, area_me: dict[str, Any], used_files: Set
             if thermals_me:
                 add_me_thermals_to_study(area_obj, thermals_me, used_files)
             area_objs[area_name] = area_obj
-            logger.info(f"Created ME area {area_name}", extra={"methodName": "add_me_areas_to_study"})
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "add_me_areas_to_study"})
+            logger.info(f"Created ME area {area_name}", extra=extra)
         except Exception as e:
             raise MEGenerationError(f"Could not create ME area {area_name}: {e}") from e
     return area_objs
@@ -201,6 +205,7 @@ def _constant_hurdle_cost_df(hurdle_cost_direct: float | None, hurdle_cost_indir
     return pd.DataFrame(data)
 
 
+@track_theme(ExecutionContext.LINK_ME)
 def add_me_links_to_study(study: Study, links_me: dict[str, Any]) -> None:
     for link_key, link_def in links_me.items():
         area_from, area_to = link_key.lower().split("/")
@@ -229,13 +234,16 @@ def add_me_links_to_study(study: Study, links_me: dict[str, Any]) -> None:
             link.set_parameters(
                 _constant_hurdle_cost_df(link_def.get("hurdleCostDirect"), link_def.get("hurdleCostIndirect"))
             )
-            logger.info(f"Created ME link {area_from}/{area_to}", extra={"methodName": "add_me_links_to_study"})
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "add_me_links_to_study"})
+            logger.info(f"Created ME link {area_from}/{area_to}", extra=extra)
         except MEGenerationError:
             raise
         except Exception as e:
             raise MEGenerationError(f"Could not create ME link {area_from}/{area_to}: {e}") from e
 
 
+@track_theme(ExecutionContext.STS_ME)
 def add_me_sts_to_study(area_objs: dict[str, Area], area_me: dict[str, Any], used_files: Set[Path]) -> None:
     for area_name, area_def in area_me.items():
         sts_me = area_def.get("sts_me")
@@ -248,20 +256,23 @@ def add_me_sts_to_study(area_objs: dict[str, Area], area_me: dict[str, Any], use
 
         try:
             generate_sts_clusters(area_obj, sts_me, used_files)
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "add_me_sts_to_study"})
             logger.info(
                 f"Created ME short-term storage clusters for area {area_name}",
-                extra={"methodName": "add_me_sts_to_study"},
+                extra=extra,
             )
         except Exception as e:
             raise MEGenerationError(f"Could not create ME short-term storage for area {area_name}: {e}") from e
 
 
+@track_theme(ExecutionContext.THERMAL_CAPACITY_ME)
 def add_me_thermals_to_study(area_obj: Area, thermals_me: dict[str, Any], used_files: Set[Path]) -> None:
     try:
         generate_thermal_me_clusters(area_obj, thermals_me, used_files)
-        logger.info(
-            f"Created ME Thermal clusters for area {area_obj.name}", extra={"methodName": "add_me_thermals_to_study"}
-        )
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "add_me_thermals_to_study"})
+        logger.info(f"Created ME Thermal clusters for area {area_obj.name}", extra=extra)
     except Exception as e:
         raise MEGenerationError(f"Could not create ME Thermal for area {area_obj.name}: {e}") from e
 
@@ -331,6 +342,7 @@ def _set_me_hydro_timeseries(area_obj: Area, area_name: str, timeseries_ts: Any,
         getattr(area_obj.hydro, setter)(df)
 
 
+@track_theme(ExecutionContext.HYDRO_TIME_SERIES_ME)
 def add_me_hydro_to_study(area_objs: dict[str, Area], hydro_me: dict[str, Any], used_files: Set[Path]) -> None:
     areas_by_id = {name.lower(): area for name, area in area_objs.items()}
     for area_name, hydro_def in hydro_me.items():
@@ -407,6 +419,7 @@ def _build_p2g_terms(node: str, other_sides: list[str], efficiency_by_node: dict
     return terms
 
 
+@track_theme(ExecutionContext.CONSTRAINT_ME)
 def add_me_p2g_binding_constraints(study: Study, links_me: dict[str, Any], constraints_p2g: list[Any]) -> None:
     try:
         efficiency_by_node = {str(entry["node"]).lower(): float(entry["efficiency"]) for entry in constraints_p2g}
@@ -422,9 +435,11 @@ def add_me_p2g_binding_constraints(study: Study, links_me: dict[str, Any], const
         try:
             terms = _build_p2g_terms(node, other_sides, efficiency_by_node)
             study.create_binding_constraint(name=f"efficiency_{node}", properties=properties, terms=terms)
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "add_me_p2g_binding_constraints"})
             logger.info(
                 f"Created ME P2G binding constraint efficiency_{node}",
-                extra={"methodName": "add_me_p2g_binding_constraints"},
+                extra=extra,
             )
         except MEGenerationError:
             raise
@@ -461,6 +476,7 @@ def _build_g2p_terms(constraint: dict[str, Any]) -> list[ConstraintTerm]:
     return terms
 
 
+@track_theme(ExecutionContext.CONSTRAINT_ME)
 def add_me_g2p_binding_constraints(study: Study, constraints_g2p: list[Any]) -> None:
     for constraint in constraints_g2p:
         constraint_name = constraint.get("name") if isinstance(constraint, dict) else None
@@ -474,9 +490,11 @@ def add_me_g2p_binding_constraints(study: Study, constraints_g2p: list[Any]) -> 
             )
             terms = _build_g2p_terms(constraint)
             study.create_binding_constraint(name=str(constraint_name), properties=properties, terms=terms)
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "add_me_g2p_binding_constraints"})
             logger.info(
                 f"Created ME G2P binding constraint {constraint_name}",
-                extra={"methodName": "add_me_g2p_binding_constraints"},
+                extra=extra,
             )
         except (KeyError, TypeError, ValueError) as e:
             raise MEGenerationError(f"Invalid G2P binding constraint {constraint_name or '<unnamed>'}: {e}") from e
@@ -484,9 +502,12 @@ def add_me_g2p_binding_constraints(study: Study, constraints_g2p: list[Any]) -> 
             raise MEGenerationError(f"Could not create ME G2P binding constraint {constraint_name}: {e}") from e
 
 
+@track_theme(ExecutionContext.CONSTRAINT_ME)
 def generate_me(study: Study, me_data: dict[str, Any], used_files: Set[Path]) -> None:
     start_time = time.time()
-    logger.info("Processing me...", extra={"methodName": "generate_me"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_me"})
+    logger.info("Processing me...", extra=extra)
 
     area_me = me_data.get("area_me") or {}
     links_me = me_data.get("links_me") or {}
@@ -503,7 +524,9 @@ def generate_me(study: Study, me_data: dict[str, Any], used_files: Set[Path]) ->
     if constraints_g2p:
         add_me_g2p_binding_constraints(study, constraints_g2p)
 
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_me"})
     logger.info(
         "Processing me completed",
-        extra={"executionTime": round(time.time() - start_time, 3), "methodName": "generate_me"},
+        extra=extra,
     )

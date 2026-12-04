@@ -30,6 +30,7 @@ from antares.craft import (
 from antares.craft.model.area import Area, AreaProperties, AreaUi
 from antares.craft.model.study import Study, import_study_api
 from antares.datamanager.core.settings import GenerationMode, settings
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, set_study_id, track_theme
 from antares.datamanager.exceptions.exceptions import (
     APIGenerationError,
     AreaGenerationError,
@@ -76,7 +77,9 @@ logger = get_logger(__name__)
 PSP_VIRTUAL_AREA_PREFIX = "w_hydro_open_"
 
 
+@track_theme(ExecutionContext.SETTINGS)
 def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
+    set_study_id(study_id)
     used_files: Set[Path] = set()
     study = None
     allocation = None
@@ -123,9 +126,11 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
         if (
             study_data.area_thermals or study_data.area_dsr or study_data.p2g or _has_thermals_me(study_data)
         ) and study_data.enable_random_ts:
+            extra = get_theme_for_logging() or {}
+            extra.update({"studyId": study_id, "methodName": "generate_study"})
             logger.info(
                 f"Generating timeseries for {study.get_settings().general_parameters.nb_timeseries_thermal} years",
-                extra={"studyId": study_id, "methodName": "generate_study"},
+                extra=extra,
             )
             study.generate_thermal_timeseries(study.get_settings().general_parameters.nb_timeseries_thermal)
 
@@ -146,36 +151,44 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
             }
             if results_path is not None:
                 result["flowbased_results_path"] = str(results_path)
+            extra = get_theme_for_logging() or {}
+            extra.update(
+                {
+                    "studyId": study_id,
+                    "executionTime": str(round(execution_time_s, 3)),
+                    "methodName": "generate_study",
+                }
+            )
             logger.info(
                 f"Study {study_data.name} generation completed successfully",
-                extra={
-                    "studyId": study_id,
-                    "executionTime": round(execution_time_s, 3),
-                    "methodName": "generate_study",
-                },
+                extra=extra,
             )
             return result
     except Exception:
         if study:
             try:
                 if settings.generation_mode == GenerationMode.LOCAL and study.path and Path(study.path).exists():
+                    extra = get_theme_for_logging() or {}
+                    extra.update({"studyId": study_id, "methodName": "generate_study"})
                     logger.info(
                         f"Removing failed local study: {study.path}",
-                        extra={"studyId": study_id, "methodName": "generate_study"},
+                        extra=extra,
                     )
                     shutil.rmtree(study.path)
                 elif settings.generation_mode == GenerationMode.API:
                     # In API mode, we should delete the study from the API
                     # The craft Study object has a delete method
+                    extra = get_theme_for_logging() or {}
+                    extra.update({"studyId": study_id, "methodName": "generate_study"})
                     logger.info(
                         f"Removing failed API study: {study_data.name}",
-                        extra={"studyId": study_id, "methodName": "generate_study"},
+                        extra=extra,
                     )
                     study.delete()
             except Exception as e:
-                logger.error(
-                    f"Failed to cleanup failed study: {e}", extra={"studyId": study_id, "methodName": "generate_study"}
-                )
+                extra = get_theme_for_logging() or {}
+                extra.update({"studyId": study_id, "methodName": "generate_study"})
+                logger.error(f"Failed to cleanup failed study: {e}", extra=extra)
         raise
     finally:
         _cleanup_arrow_files(used_files)
@@ -219,33 +232,44 @@ def _cleanup_arrow_files(used_files: Set[Path]) -> None:
     """
     Remove used .arrow files from the output directories after the study generation process.
     """
-    logger.info(f"Cleaning up {len(used_files)} used .arrow files", extra={"methodName": "_cleanup_arrow_files"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "_cleanup_arrow_files"})
+    logger.info(f"Cleaning up {len(used_files)} used .arrow files", extra=extra)
     for file in used_files:
         if file.exists() and file.name.endswith(".arrow"):
             try:
                 file.unlink()
             except Exception as e:
-                logger.error(f"Failed to remove arrow file {file}: {e}", extra={"methodName": "_cleanup_arrow_files"})
-    logger.info("Cleanup of used .arrow files completed", extra={"methodName": "_cleanup_arrow_files"})
+                extra = get_theme_for_logging() or {}
+                extra.update({"methodName": "_cleanup_arrow_files"})
+                logger.error(f"Failed to remove arrow file {file}: {e}", extra=extra)
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "_cleanup_arrow_files"})
+    logger.info("Cleanup of used .arrow files completed", extra=extra)
 
 
+@track_theme(ExecutionContext.SETTINGS)
 def read_study_data_from_json(study_id: str) -> StudyData:
     start_time = time.time()
     json_dir = settings.study_json_directory
     joined_path = json_dir / f"{study_id}.json"
 
+    extra = get_theme_for_logging() or {}
+    extra.update({"studyId": study_id, "methodName": "read_study_data_from_json"})
     logger.info(
         f"Path to JSON with data for generation : {joined_path}",
-        extra={"studyId": study_id, "methodName": "read_study_data_from_json"},
+        extra=extra,
     )
 
     try:
         with open(joined_path, "r", encoding="utf-8") as file:
             data = json.load(file)
     except FileNotFoundError as e:
+        extra = get_theme_for_logging() or {}
+        extra.update({"studyId": study_id, "methodName": "read_study_data_from_json"})
         logger.error(
             f"File does not exist: {joined_path}",
-            extra={"studyId": study_id, "methodName": "read_study_data_from_json"},
+            extra=extra,
         )
         raise FileNotFoundError(f"File does not exist: {joined_path}") from e
 
@@ -320,17 +344,22 @@ def read_study_data_from_json(study_id: str) -> StudyData:
         if hydro:
             study_data.area_hydro[area] = hydro
 
+    extra = get_theme_for_logging() or {}
+    extra.update(
+        {
+            "studyId": study_id,
+            "executionTime": str(round(time.time() - start_time, 3)),
+            "methodName": "read_study_data_from_json",
+        }
+    )
     logger.info(
         f"Study data loaded successfully for {study_name}",
-        extra={
-            "studyId": study_id,
-            "executionTime": round(time.time() - start_time, 3),
-            "methodName": "read_study_data_from_json",
-        },
+        extra=extra,
     )
     return study_data
 
 
+@track_theme(ExecutionContext.LOAD)
 def generator_load_directory() -> Path:
     return settings.load_output_directory
 
@@ -397,12 +426,15 @@ def _generate_area_hydro(
     create_psp_link(study, area_name, virtual_area_name, used_files)
 
 
+@track_theme(ExecutionContext.AREA)
 def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path], study_id: str | None = None) -> None:
     start_time = time.time()
     path_to_load_directory = generator_load_directory()
+    extra = get_theme_for_logging() or {}
+    extra.update({"studyId": study_id or "", "methodName": "add_areas_to_study"})
     logger.info(
         f"Adding areas to study: {list(study_data.areas.keys())}",
-        extra={"studyId": study_id, "methodName": "add_areas_to_study"},
+        extra=extra,
     )
     for area_name, area_def in study_data.areas.items():
         area_ui = _build_area_ui(area_def)
@@ -453,25 +485,38 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
 
             _generate_area_hydro(study, area_obj, area_name, hydro, used_files)
 
+            extra = get_theme_for_logging() or {}
+            extra.update({"studyId": study_id or "", "methodName": "add_areas_to_study"})
             logger.info(
                 f"Successfully created area for {area_name}",
-                extra={"studyId": study_id, "methodName": "add_areas_to_study"},
+                extra=extra,
             )
         except (APIGenerationError, MiscGenerationError) as e:
             raise AreaGenerationError(area_name, e.message) from e
 
     execution_time_s = time.time() - start_time
+    extra = get_theme_for_logging() or {}
+    extra.update(
+        {
+            "studyId": study_id or "",
+            "executionTime": str(round(execution_time_s, 3)),
+            "methodName": "add_areas_to_study",
+        }
+    )
     logger.info(
         "All areas added to study",
-        extra={"studyId": study_id, "executionTime": round(execution_time_s, 3), "methodName": "add_areas_to_study"},
+        extra=extra,
     )
 
 
+@track_theme(ExecutionContext.LINK)
 def add_links_to_study(
     study: Study, links: dict[str, dict[str, int]], global_seed: int = 0, study_id: str | None = None
 ) -> None:
     start_time = time.time()
-    logger.info("Adding links to study", extra={"studyId": study_id, "methodName": "add_links_to_study"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"studyId": study_id or "", "methodName": "add_links_to_study"})
+    logger.info("Adding links to study", extra=extra)
     for key, link_data in links.items():
         area_from, area_to = key.lower().split("/")
 
@@ -503,17 +548,27 @@ def add_links_to_study(
                 df_parameters = generate_link_parameters_df(hurdle_cost)
                 link.update_properties(LinkPropertiesUpdate(hurdles_cost=True))
                 link.set_parameters(df_parameters)
+            extra = get_theme_for_logging() or {}
+            extra.update({"studyId": study_id or "", "methodName": "add_links_to_study"})
             logger.info(
                 f"Called create_link for: {area_from} and {area_to}",
-                extra={"studyId": study_id, "methodName": "add_links_to_study"},
+                extra=extra,
             )
         except APIGenerationError as e:
             raise LinkGenerationError(area_from, area_to, f"Link from {area_from} to {area_to} not created") from e
 
     execution_time_s = time.time() - start_time
+    extra = get_theme_for_logging() or {}
+    extra.update(
+        {
+            "studyId": study_id or "",
+            "executionTime": str(round(execution_time_s, 3)),
+            "methodName": "add_links_to_study",
+        }
+    )
     logger.info(
         "All links added to study",
-        extra={"studyId": study_id, "executionTime": round(execution_time_s, 3), "methodName": "add_links_to_study"},
+        extra=extra,
     )
 
 
@@ -521,28 +576,32 @@ def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
     start_time = time.time()
     study_path = settings.nas_path / study_id_name
     if not study_path.exists():
-        logger.info(
-            f"Study directory not found at {study_path}", extra={"methodName": "_package_and_upload_local_study"}
-        )
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_package_and_upload_local_study"})
+        logger.info(f"Study directory not found at {study_path}", extra=extra)
         return
 
     # archive
     archive_path: str | None = None
     try:
-        logger.info(
-            "Starting compression and upload of local study...", extra={"methodName": "_package_and_upload_local_study"}
-        )
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_package_and_upload_local_study"})
+        logger.info("Starting compression and upload of local study...", extra=extra)
 
         zip_base_name = str(study_path)
         archive_path = shutil.make_archive(zip_base_name, "zip", root_dir=study_path)
         execution_compression_time_s = time.time() - start_time
+        extra = get_theme_for_logging() or {}
+        extra.update(
+            {
+                "studyId": study_id,
+                "executionTime": str(round(execution_compression_time_s, 3)),
+                "methodName": "_package_and_upload_local_study",
+            }
+        )
         logger.info(
             f"Study compressed to: {archive_path}",
-            extra={
-                "studyId": study_id,
-                "executionTime": round(execution_compression_time_s, 3),
-                "methodName": "_package_and_upload_local_study",
-            },
+            extra=extra,
         )
 
         # upload
@@ -550,13 +609,17 @@ def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
 
         import_study_api(api_conf, Path(archive_path))
         execution_upload_time_s = time.time() - start_time
+        extra = get_theme_for_logging() or {}
+        extra.update(
+            {
+                "studyId": study_id,
+                "executionTime": str(round(execution_upload_time_s, 3)),
+                "methodName": "_package_and_upload_local_study",
+            }
+        )
         logger.info(
             "Study uploaded to Antares Web.",
-            extra={
-                "studyId": study_id,
-                "executionTime": round(execution_upload_time_s, 3),
-                "methodName": "_package_and_upload_local_study",
-            },
+            extra=extra,
         )
 
     except Exception as e:
@@ -567,16 +630,20 @@ def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
             try:
                 os.remove(archive_path)
             except OSError as e:
+                extra = get_theme_for_logging() or {}
+                extra.update({"methodName": "_package_and_upload_local_study"})
                 logger.error(
                     f"Failed to remove archive file {archive_path}: {e}",
-                    extra={"methodName": "_package_and_upload_local_study"},
+                    extra=extra,
                 )
 
         if study_path.exists():
             try:
                 shutil.rmtree(study_path)
             except OSError as e:
+                extra = get_theme_for_logging() or {}
+                extra.update({"methodName": "_package_and_upload_local_study"})
                 logger.error(
                     f"Failed to remove study directory {study_path}: {e}",
-                    extra={"methodName": "_package_and_upload_local_study"},
+                    extra=extra,
                 )

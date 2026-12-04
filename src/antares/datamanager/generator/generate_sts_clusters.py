@@ -25,6 +25,7 @@ from antares.craft import (
     STStorageProperties,
 )
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.logs.logging_setup import configure_ecs_logger, get_logger
 
 # Configurer le logger au démarrage du module (ou appeler configure_ecs_logger() dans le main)
@@ -213,13 +214,18 @@ def _create_sts_additional_constraints(
         storage.set_constraint_term(constraint_name, _extract_matrix(rhs_df))
 
 
+@track_theme(ExecutionContext.STS)
 def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optional[Set[Path]] = None) -> None:
     start_time = time.time()
-    logger.info("Processing sts_clusters...", extra={"methodName": "generate_sts_clusters"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_sts_clusters"})
+    logger.info("Processing sts_clusters...", extra=extra)
 
     # Short-term storage clusters
     for cluster_name, values in sts.items():
-        logger.info("Creating sts cluster : ", cluster_name, extra={"methodName": "generate_sts_clusters"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "generate_sts_clusters"})
+        logger.info("Creating sts cluster : ", cluster_name, extra=extra)
         properties = values.get("properties", {})
         st_storage_properties = STStorageProperties(**properties)
 
@@ -267,7 +273,9 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
 
         _create_sts_additional_constraints(storage, values, base_dir, cluster_name, used_files=used_files)
 
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_sts_clusters"})
     logger.info(
         "Processing sts_clusters completed",
-        extra={"executionTime": round(time.time() - start_time, 3), "methodName": "generate_sts_clusters"},
+        extra=extra,
     )

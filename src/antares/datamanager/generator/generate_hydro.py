@@ -19,6 +19,7 @@ import pandas as pd
 
 from antares.craft import HydroAllocation, HydroPropertiesUpdate
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.logs.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -27,6 +28,7 @@ logger = get_logger(__name__)
 DEFAULT_MAXPOWER_VALUE = 24
 
 
+@track_theme(ExecutionContext.HYDRO_PARAMETERS)
 def generate_hydro(
     area_obj: Any,
     hydro: dict[str, Any],
@@ -46,7 +48,9 @@ def generate_hydro(
         return
 
     resolved_area_name = area_name or area_obj.name
-    logger.info(f"Generating hydro for area: {resolved_area_name}", extra={"methodName": "generate_hydro"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_hydro"})
+    logger.info(f"Generating hydro for area: {resolved_area_name}", extra=extra)
 
     # "properties"/"series" might be null if only psp is linked
     properties = hydro.get("properties") or {}
@@ -113,22 +117,29 @@ def generate_hydro(
             area_obj.hydro.set_maxpower(maxpower_df)
 
     execution_time_s = time.time() - start_time
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_hydro"})
     logger.info(
         f"Hydro generation completed for area {resolved_area_name}",
-        extra={"executionTime": round(execution_time_s, 3), "methodName": "generate_hydro"},
+        extra=extra,
     )
 
 
+@track_theme(ExecutionContext.HYDRO_SERIES)
 def _extract_generating_and_pumping(df: pd.DataFrame, area_name: str, is_psp: bool) -> tuple[pd.Series, pd.Series]:
     logger.info(
         f"Extracting generating and pumping for area {area_name}. "
         f"is_psp={is_psp}, shape={df.shape}, "
-        f"columns={df.columns.tolist()}"
+        f"columns={df.columns.tolist()}",
+        extra=get_theme_for_logging(),
     )
 
     # Handle empty DataFrames
     if df.shape[1] == 0:
-        logger.warning(f"No columns found for area {area_name}. Returning zero generating and pumping series.")
+        logger.warning(
+            f"No columns found for area {area_name}. Returning zero generating and pumping series.",
+            extra=get_theme_for_logging(),
+        )
         zeros = pd.Series(0.0, index=df.index)
         return zeros, zeros.copy()
 
@@ -149,19 +160,22 @@ def _extract_generating_and_pumping(df: pd.DataFrame, area_name: str, is_psp: bo
     if df.shape[1] >= 2:
         logger.warning(
             f"Expected columns '{generating_col}' and '{pumping_col}' "
-            f"not found for area {area_name}. Using the first two columns."
+            f"not found for area {area_name}. Using the first two columns.",
+            extra=get_theme_for_logging(),
         )
         return df.iloc[:, 0], df.iloc[:, 1]
 
     # PSP DataFrame with only one column
     logger.warning(
         f"PSP data for area {area_name} contains only one column. "
-        f"Returning the first column as generating and zero as pumping."
+        f"Returning the first column as generating and zero as pumping.",
+        extra=get_theme_for_logging(),
     )
 
     return df.iloc[:, 0], pd.Series(0.0, index=df.index)
 
 
+@track_theme(ExecutionContext.HYDRO_ALLOCATION)
 def set_hydro_allocation(area_obj: Any, allocation_data: dict[str, float]) -> None:
     # Antares includes the current area automatically.
     current_area_id = area_obj.name.lower()
@@ -173,5 +187,6 @@ def set_hydro_allocation(area_obj: Any, allocation_data: dict[str, float]) -> No
     area_obj.hydro.set_allocation(list(unique_allocations.values()))
 
 
+@track_theme(ExecutionContext.HYDRO_PARAMETERS)
 def _resolve_hydro_base_directory() -> Path:
     return settings.hydro_ts_directory

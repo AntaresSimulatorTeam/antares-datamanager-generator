@@ -39,6 +39,7 @@ from antares.craft import (
 from antares.craft.model.study import Study
 from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import P2GGenerationError
 from antares.datamanager.logs.logging_setup import get_logger
 
@@ -54,6 +55,7 @@ HURDLE_COSTS_DIRECT = 0.1
 HURDLE_COSTS_INDIRECT = 0.1
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def build_area_properties(properties_json: dict[str, Any] | None) -> AreaProperties | None:
     if not isinstance(properties_json, dict):
         return None
@@ -67,6 +69,7 @@ def build_area_properties(properties_json: dict[str, Any] | None) -> AreaPropert
     return AreaProperties(**props)
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def get_mean_load_factor(res_cluster: Any) -> float:
     if res_cluster is None:
         return 0.0
@@ -92,6 +95,7 @@ def _generate_link_series() -> pd.DataFrame:
     return pd.DataFrame(data)
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def generate_h2_profile_time_series(
     cluster_solar_pv: Any,
     cluster_wind_onshore: Any,
@@ -145,6 +149,7 @@ def generate_h2_profile_time_series(
     )
 
 
+@track_theme(ExecutionContext.P2G_MARKET_MODULATION)
 def p2g_market_modulation_output_directory() -> Path:
     return settings.p2g_market_modulation_output_directory
 
@@ -199,6 +204,7 @@ def _extract_hourly_series(
         ) from exc
 
 
+@track_theme(ExecutionContext.P2G_MARKET_MODULATION)
 def generate_modulation_matrix(
     modulation_file_name: str,
     modulation_name: str,
@@ -233,6 +239,7 @@ def generate_modulation_matrix(
     return pd.DataFrame(data_4cols)
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def generate_profile_hydro(res_clusters: Any, area_link: Any, parameters: Any) -> pd.DataFrame:
     if not isinstance(parameters, dict):
         parameters = {}
@@ -318,6 +325,7 @@ def compute_total_links_capacity(links_data: dict[str, Any] | None) -> float:
     return total
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def build_binding_constraint(study: Study, area_name: str, capacity: float) -> None:
     """Create the fatal-band constraint using area IDs for its link term."""
     properties = BindingConstraintProperties(
@@ -330,11 +338,12 @@ def build_binding_constraint(study: Study, area_name: str, capacity: float) -> N
     study.create_binding_constraint(
         name=str(constraint_name), properties=properties, terms=terms, greater_term_matrix=rhs
     )
-    logger.info(
-        f"Created P2G base binding constraint {constraint_name}", extra={"methodName": "build_binding_constraint"}
-    )
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "build_binding_constraint"})
+    logger.info(f"Created P2G base binding constraint {constraint_name}", extra=extra)
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] | None = None) -> None:
     """
     Expected P2G JSON
@@ -396,7 +405,9 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
     }}
     """
     start_time = time.time()
-    logger.info("Processing p2g...", extra={"methodName": "generate_p2g"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "generate_p2g"})
+    logger.info("Processing p2g...", extra=extra)
 
     modulation_file_name = data_p2g.get("market_modulation")
 
@@ -410,7 +421,9 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
             if not isinstance(links_data, dict) or not any(
                 isinstance(link_info, dict) and link_info.get("capacity", 0.0) != 0 for link_info in links_data.values()
             ):
-                logger.info("Skipping P2G base area: no nonzero link capacity configured")
+                logger.info(
+                    "Skipping P2G base area: no nonzero link capacity configured", extra=get_theme_for_logging()
+                )
                 continue
 
         virtual_area = f"{AREA_PREFIX}{p2g_type}"
@@ -461,14 +474,19 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
                 modulation_file_name=modulation_file_name, modulation_name=modulation_name, used_files=used_files
             )
             cluster_thermal.set_prepro_modulation(modulation_df)
-        logger.info(f"Created P2G virtual area {virtual_area}", extra={"methodName": "generate_p2g"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "generate_p2g"})
+        logger.info(f"Created P2G virtual area {virtual_area}", extra=extra)
 
+    extra = get_theme_for_logging() or {}
+    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_p2g"})
     logger.info(
         "Processing p2g completed",
-        extra={"executionTime": round(time.time() - start_time, 3), "methodName": "generate_p2g"},
+        extra=extra,
     )
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def create_p2g_links(study: Study, virtual_area: str, p2g_type: str, type_data: dict[str, Any]) -> None:
     links_data = type_data.get("links", {})
     if not isinstance(links_data, dict) or not links_data:
@@ -491,7 +509,9 @@ def create_p2g_links(study: Study, virtual_area: str, p2g_type: str, type_data: 
         link.set_capacity_direct(link_time_series)
         df_link = _generate_link_series()
         link.set_parameters(df_link)
-        logger.info(f"Created P2G link {link_name}", extra={"methodName": "create_p2g_links"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "create_p2g_links"})
+        logger.info(f"Created P2G link {link_name}", extra=extra)
     return None
 
 
@@ -507,6 +527,7 @@ def _combine_h2_profiles(total_profile: pd.DataFrame | None, new_profile: pd.Dat
     )
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def _process_single_asservi_link(
     study: Study,
     area_name: str,
@@ -517,14 +538,16 @@ def _process_single_asservi_link(
 ) -> pd.DataFrame | None:
     area_data = area_list.get(area_name.lower())
     if area_data is None:
-        logger.warning(f"Area {area_name} not found in study", extra={"methodName": "_process_single_asservi_link"})
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_process_single_asservi_link"})
+        logger.warning(f"Area {area_name} not found in study", extra=extra)
         return None
 
     res_clusters = area_data.get_renewables()
     if not res_clusters:
-        logger.warning(
-            f"No renewables found for area {area_name}", extra={"methodName": "_process_single_asservi_link"}
-        )
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_process_single_asservi_link"})
+        logger.warning(f"No renewables found for area {area_name}", extra=extra)
         return None
 
     try:
@@ -534,9 +557,11 @@ def _process_single_asservi_link(
             parameters=parameters,
         )
     except P2GGenerationError as e:
+        extra = get_theme_for_logging() or {}
+        extra.update({"methodName": "_process_single_asservi_link"})
         logger.warning(
             f"Could not generate H2 profile for area {area_name}: {e}",
-            extra={"methodName": "_process_single_asservi_link"},
+            extra=extra,
         )
         return None
 
@@ -548,10 +573,13 @@ def _process_single_asservi_link(
     df_link = _generate_link_series()
     link.set_parameters(df_link)
     link_name = f"{area_name}-{virtual_area}"
-    logger.info(f"Created P2G link {link_name}", extra={"methodName": "_process_single_asservi_link"})
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": "_process_single_asservi_link"})
+    logger.info(f"Created P2G link {link_name}", extra=extra)
     return link_time_series
 
 
+@track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def create_p2g_asservi_links(study: Study, virtual_area: str, type_data: dict[str, Any]) -> pd.DataFrame | None:
     links_data = type_data.get("links", {})
     if not isinstance(links_data, dict) or not links_data:
