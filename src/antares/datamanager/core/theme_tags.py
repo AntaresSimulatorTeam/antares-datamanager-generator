@@ -72,8 +72,10 @@ class ExecutionContext(Enum):
 
 
 # ContextVar to track current executionContext and call stack
-_theme_stack: ContextVar[list[tuple[ExecutionContext, str]]] = ContextVar("theme_stack", default=[])
-_last_captured_stack: ContextVar[list[tuple[ExecutionContext, str]]] = ContextVar("last_captured_stack", default=[])
+_theme_stack: ContextVar[list[tuple[ExecutionContext, str]] | None] = ContextVar("theme_stack", default=None)
+_last_captured_stack: ContextVar[list[tuple[ExecutionContext, str]] | None] = ContextVar(
+    "last_captured_stack", default=None
+)
 _study_id: ContextVar[str | None] = ContextVar("study_id", default=None)
 
 
@@ -85,12 +87,14 @@ def get_current_theme() -> ExecutionContext | None:
 
 def get_current_theme_stack() -> list[tuple[ExecutionContext, str]]:
     """Get the current executionContext and function call stack."""
-    return _theme_stack.get().copy()
+    stack = _theme_stack.get()
+    return stack.copy() if stack else []
 
 
 def get_last_captured_stack() -> list[tuple[ExecutionContext, str]]:
     """Get the last captured stack before an exception."""
-    return _last_captured_stack.get().copy()
+    stack = _last_captured_stack.get()
+    return stack.copy() if stack else []
 
 
 def get_theme_for_logging() -> dict[str, str] | None:
@@ -129,7 +133,8 @@ def track_theme(executionContext: ExecutionContext) -> Callable[[F], F]:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             # Create a new list (copy) to avoid modifying the shared default
-            stack = _theme_stack.get().copy()
+            current_stack = _theme_stack.get()
+            stack = current_stack.copy() if current_stack else []
             stack.append((executionContext, func.__name__))
             token = _theme_stack.set(stack)
             try:
