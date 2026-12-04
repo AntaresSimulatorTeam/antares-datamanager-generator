@@ -22,7 +22,10 @@ from antares.craft import (
     BindingConstraintFrequency,
     BindingConstraintOperator,
     Month,
+    create_study_local,
+    read_study_local,
 )
+from antares.craft.exceptions.exceptions import BindingConstraintCreationError
 from antares.craft.model.area import Area
 from antares.craft.model.study import Study
 from antares.datamanager.generator.generate_dsr_clusters import (
@@ -205,28 +208,71 @@ def test_create_dsr_binding_constraints_with_empty_matrix():
     study.create_binding_constraint.assert_not_called()
 
 
-def test_create_dsr_binding_constraints_creates_constraint():
+@pytest.mark.parametrize(
+    ("area_name", "cluster_name", "constraint_name", "area_id", "cluster_id"),
+    [
+        ("be", "area_dsr_1", "dsr_1_be_stock", "be", "be_dsr_1"),
+        ("BE", "BE_DSR", "DSR_BE_stock", "be", "be_dsr"),
+        ("Be!West", "Be!West_DSR!peak", "DSR!peak_Be!West_stock", "be west", "be west_dsr peak"),
+    ],
+)
+def test_create_dsr_binding_constraints_creates_constraint(
+    area_name, cluster_name, constraint_name, area_id, cluster_id
+):
     study = MagicMock(spec=Study)
     df = pd.DataFrame({"area_dsr_1": [10.0] * 366})
 
-    _create_dsr_binding_constraints(study, "be", "area_dsr_1", df)
+    _create_dsr_binding_constraints(study, area_name, cluster_name, df)
 
     study.create_binding_constraint.assert_called_once()
     call_kwargs = study.create_binding_constraint.call_args.kwargs
 
-    assert call_kwargs["name"] == "dsr_1_be_stock"
+    assert call_kwargs["name"] == constraint_name
     assert call_kwargs["properties"].enabled is True
     assert call_kwargs["properties"].time_step == BindingConstraintFrequency.DAILY
     assert call_kwargs["properties"].operator == BindingConstraintOperator.LESS
 
     assert len(call_kwargs["terms"]) == 1
     term = call_kwargs["terms"][0]
-    assert term.data.area == "be"
-    assert term.data.cluster == "be_dsr_1"
+    assert term.data.area == area_id
+    assert term.data.cluster == cluster_id
     assert term.weight == 1
     assert term.offset == 0
 
     pd.testing.assert_frame_equal(call_kwargs["less_term_matrix"], df)
+
+
+@pytest.mark.parametrize(
+    ("area_name", "cluster_name", "area_id", "cluster_id"),
+    [("BE", "BE_DSR", "be", "be_dsr"), ("Be!West", "Be!West_DSR!peak", "be west", "be west_dsr peak")],
+)
+def test_generate_dsr_clusters_persists_canonical_term_ids(tmp_path, area_name, cluster_name, area_id, cluster_id):
+    study = create_study_local("dsr-ids", "9.2", tmp_path)
+    area = study.create_area(area_name=area_name)
+
+    generate_dsr_clusters(study, area, {cluster_name: {"modulation": []}})
+
+    reloaded = read_study_local(tmp_path / "dsr-ids")
+    constraint = next(iter(reloaded.get_binding_constraints().values()))
+    assert constraint.name == f"{cluster_name.split('_', 1)[1]}_{area_name}_stock"
+    term = next(iter(constraint.get_terms().values()))
+    assert (term.data.area, term.data.cluster, term.weight, term.offset) == (area_id, cluster_id, 1, 0)
+    assert reloaded.get_areas()[area_id].get_thermals()[cluster_id].name == cluster_name
+    rhs = constraint.get_less_term_matrix()
+    assert rhs.shape == (366, 1)
+    assert (rhs.iloc[:365, 0] == 24).all()
+    assert rhs.iloc[365, 0] == 0
+
+
+@pytest.mark.parametrize("missing", ["area", "cluster"])
+def test_dsr_constraint_rejects_missing_references(tmp_path, missing):
+    study = create_study_local("dsr-missing", "9.2", tmp_path)
+    if missing == "cluster":
+        study.create_area(area_name="BE")
+
+    message = "Area 'be'" if missing == "area" else "Thermal cluster 'be_dsr'"
+    with pytest.raises(BindingConstraintCreationError, match=message):
+        _create_dsr_binding_constraints(study, "BE", "BE_DSR", pd.DataFrame([1.0] * 366))
 
 
 @patch("antares.datamanager.generator.generate_dsr_clusters._create_dsr_binding_constraints")

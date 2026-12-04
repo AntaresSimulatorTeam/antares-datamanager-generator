@@ -25,6 +25,8 @@ from antares.craft import (
     LinkData,
     Study,
     TransmissionCapacities,
+    create_study_local,
+    read_study_local,
 )
 from antares.datamanager.exceptions.exceptions import MEGenerationError
 from antares.datamanager.generator.generate_me import (
@@ -653,6 +655,57 @@ def test_add_me_p2g_binding_constraints_case_insensitive():
     kwargs = study.create_binding_constraint.call_args.kwargs
     weights_by_term_id = {term.id: term.weight for term in kwargs["terms"]}
     assert weights_by_term_id["fr%z_p2g_short_fr"] == 0.744
+    assert kwargs["terms"][0].data == LinkData(area1="z_p2g_short_fr", area2="fr")
+
+
+def test_me_binding_constraints_persist_canonical_term_ids(tmp_path):
+    study = create_study_local("me-ids", "9.2", tmp_path)
+    area = study.create_area(area_name="FR!West")
+    area.create_thermal_cluster("FR!West_CCGT!H2")
+    study.create_area(area_name="Z_P2G_!SHORT_FR")
+    study.create_area(area_name="V_ME_H2_SHORT_FR")
+    study.create_link(area_from="FR!West", area_to="Z_P2G_!SHORT_FR")
+    study.create_link(area_from="V_ME_H2_SHORT_FR", area_to="Z_P2G_!SHORT_FR")
+
+    add_me_p2g_binding_constraints(
+        study,
+        {"FR!West/Z_P2G_!SHORT_FR": {}, "V_ME_H2_SHORT_FR/Z_P2G_!SHORT_FR": {}},
+        [{"node": "z_p2g_!short_fr", "efficiency": 0.744}],
+    )
+    add_me_g2p_binding_constraints(
+        study,
+        [
+            {
+                "name": "G2P_FR",
+                "enabled": True,
+                "type": "hourly",
+                "operator": "equal",
+                "node_1_left": "V_ME_H2_SHORT_FR",
+                "node_2_left": "Z_P2G_!SHORT_FR",
+                "node_right_area": {"FR!West": {"CCGT!H2": {"efficiency": 0.5}}},
+            }
+        ],
+    )
+
+    p2g = next(c for c in study.get_binding_constraints().values() if c.name.startswith("efficiency_"))
+    assert {(t.data.area1, t.data.area2): t.weight for t in p2g.get_terms().values()} == {
+        ("z_p2g_ short_fr", "fr west"): 0.744,
+        ("z_p2g_ short_fr", "v_me_h2_short_fr"): 1.0,
+    }
+    reloaded = read_study_local(tmp_path / "me-ids")
+    constraints = {constraint.name: constraint for constraint in reloaded.get_binding_constraints().values()}
+    p2g = constraints["efficiency_z_p2g_!short_fr"]
+    assert {(t.data.area1, t.data.area2): t.weight for t in p2g.get_terms().values()} == {
+        ("fr west", "z_p2g_ short_fr"): 0.744,
+        ("v_me_h2_short_fr", "z_p2g_ short_fr"): 1.0,
+    }
+    terms = list(constraints["G2P_FR"].get_terms().values())
+    link_term = next(t for t in terms if isinstance(t.data, LinkData))
+    assert link_term.data == LinkData(area1="v_me_h2_short_fr", area2="z_p2g_ short_fr")
+    assert link_term.weight == 1
+    cluster_term = next(t for t in terms if isinstance(t.data, ClusterData))
+    assert cluster_term.data == ClusterData(area="fr west", cluster="fr west_ccgt h2")
+    assert cluster_term.weight == -2
 
 
 def test_add_me_p2g_binding_constraints_wraps_unexpected_errors():

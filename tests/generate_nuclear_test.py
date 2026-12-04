@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pandas as pd
 
-from antares.craft import BindingConstraintFrequency, BindingConstraintOperator
+from antares.craft import BindingConstraintFrequency, BindingConstraintOperator, create_study_local, read_study_local
 from antares.datamanager.exceptions.exceptions import NuclearGenerationError
 from antares.datamanager.generator.generate_nuclear import (
     generate_nuclear_availability,
@@ -137,6 +137,56 @@ def test_generate_nuclear_talon_binding_constraint_builds_expected_terms(mock_re
     assert {t.data.area for t in terms} == {"fr"}
     assert {t.data.cluster for t in terms} == {"fr_nuclear_cp0_cp1_cp2", "fr_nuclear_epr"}
     assert all(t.weight == 1 for t in terms)
+
+
+@patch("antares.datamanager.generator.generate_nuclear.settings")
+def test_nuclear_binding_constraints_persist_canonical_cluster_ids(mock_settings, tmp_path):
+    mock_settings.nuclear_modulation_ts_directory = tmp_path
+    mock_settings.nuclear_talon_ts_directory = tmp_path
+    pd.DataFrame([100.0] * 8784).to_feather(tmp_path / "rhs.arrow")
+    study = create_study_local("nuclear-ids", "9.2", tmp_path)
+    fr = study.create_area(area_name="FR")
+    fr.create_thermal_cluster("FR_Nuclear!EPR")
+    fr.create_thermal_cluster("FR_Nuclear!Peak")
+    modulation = study.create_area(area_name="Y_NUC_MODULATION")
+    modulation.create_thermal_cluster("Y_NUC_MODULATION_Nuclear!EPR")
+
+    generate_nuclear_modulation_binding_constraints(
+        study,
+        {
+            "group": "scenarised",
+            "frStandardClusters": ["FR_Nuclear!EPR"],
+            "frPeakClusters": ["FR_Nuclear!Peak"],
+            "yNucModulationClusters": ["Y_NUC_MODULATION_Nuclear!EPR"],
+            "constraints": [
+                {
+                    "name": "Nuc_Modulation",
+                    "type": "hourly",
+                    "coeff": 0.93,
+                    "includesPeak": True,
+                    "series": "rhs.arrow",
+                }
+            ],
+        },
+    )
+    generate_nuclear_talon_binding_constraint(
+        study, {"group": "scenarised", "frStandardClusters": ["FR_Nuclear!EPR"], "series": "rhs.arrow"}
+    )
+
+    reloaded = read_study_local(tmp_path / "nuclear-ids")
+    constraints = {constraint.name: constraint for constraint in reloaded.get_binding_constraints().values()}
+    assert {(t.data.area, t.data.cluster): t.weight for t in constraints["Nuc_Modulation"].get_terms().values()} == {
+        ("fr", "fr_nuclear epr"): 1,
+        ("fr", "fr_nuclear peak"): 1,
+        ("y_nuc_modulation", "y_nuc_modulation_nuclear epr"): -0.93,
+    }
+    talon = constraints["talon_nuc"]
+    term = next(iter(talon.get_terms().values()))
+    assert (term.data.area, term.data.cluster, term.weight) == ("fr", "fr_nuclear epr", 1)
+    for constraint in constraints.values():
+        assert constraint.properties.group == "scenarised"
+    assert (talon.get_greater_term_matrix() == 100).all(axis=None)
+    assert (constraints["Nuc_Modulation"].get_less_term_matrix() == 100).all(axis=None)
 
 
 @patch("antares.datamanager.generator.generate_nuclear.settings")

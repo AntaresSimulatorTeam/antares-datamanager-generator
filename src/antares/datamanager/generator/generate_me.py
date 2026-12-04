@@ -34,6 +34,7 @@ from antares.craft import (
 )
 from antares.craft.model.area import Area, AreaProperties, AreaUi
 from antares.craft.model.study import Study
+from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
 from antares.datamanager.exceptions.exceptions import MEGenerationError
 from antares.datamanager.generator.generate_hydro import set_hydro_allocation
@@ -397,7 +398,12 @@ def _build_p2g_terms(node: str, other_sides: list[str], efficiency_by_node: dict
     terms = []
     for other_side in other_sides:
         weight = 1.0 if other_side.startswith(ME_NODE_PREFIX) else efficiency_by_node[node]
-        terms.append(ConstraintTerm(data=LinkData(area1=node, area2=other_side), weight=weight))
+        terms.append(
+            ConstraintTerm(
+                data=LinkData(area1=transform_name_to_id(node), area2=transform_name_to_id(other_side)),
+                weight=weight,
+            )
+        )
     return terms
 
 
@@ -427,8 +433,9 @@ def add_me_p2g_binding_constraints(study: Study, links_me: dict[str, Any], const
 
 
 def _build_g2p_terms(constraint: dict[str, Any]) -> list[ConstraintTerm]:
-    node_1_left = str(constraint["node_1_left"]).lower()
-    node_2_left = str(constraint["node_2_left"]).lower()
+    """Build link and thermal terms from canonical craft IDs, not display names."""
+    node_1_left = transform_name_to_id(str(constraint["node_1_left"]))
+    node_2_left = transform_name_to_id(str(constraint["node_2_left"]))
     node_right_area = constraint["node_right_area"]
     if not node_1_left or not node_2_left or not isinstance(node_right_area, dict):
         raise ValueError("node_1_left and node_2_left must be set and node_right_area must be an object")
@@ -443,8 +450,8 @@ def _build_g2p_terms(constraint: dict[str, Any]) -> list[ConstraintTerm]:
             efficiency = float(cluster_data["efficiency"])
             if efficiency == 0:
                 raise ValueError(f"efficiency for cluster {cluster_name} in area {area_name} must not be zero")
-            normalized_area_name = str(area_name).lower()
-            normalized_cluster_name = f"{area_name}_{cluster_name}".lower()
+            normalized_area_name = transform_name_to_id(str(area_name))
+            normalized_cluster_name = transform_name_to_id(f"{area_name}_{cluster_name}")
             terms.append(
                 ConstraintTerm(
                     data=ClusterData(area=normalized_area_name, cluster=normalized_cluster_name),

@@ -30,6 +30,7 @@ from antares.craft import (
 )
 from antares.craft.model.area import Area
 from antares.craft.model.study import Study
+from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
 from antares.datamanager.logs.logging_setup import configure_ecs_logger, get_logger
 from antares.datamanager.utils.season_utils import SeasonManager
@@ -130,6 +131,7 @@ def _build_dsr_constraint_names(area_name: str, cluster_name: str) -> tuple[str,
 def _create_dsr_binding_constraints(
     study: Study, area_name: str, cluster_name: str, less_term_matrix: pd.DataFrame
 ) -> None:
+    """Create the constraint with craft IDs while preserving its display name."""
     if less_term_matrix.empty:
         return
 
@@ -146,7 +148,7 @@ def _create_dsr_binding_constraints(
     )
     terms = [
         ConstraintTerm(
-            data=ClusterData(area=area_name, cluster=bc_term_name),
+            data=ClusterData(area=transform_name_to_id(area_name), cluster=transform_name_to_id(bc_term_name)),
             weight=1,
             offset=0,
         )
