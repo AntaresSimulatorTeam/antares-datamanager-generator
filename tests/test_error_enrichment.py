@@ -13,7 +13,12 @@
 import pytest
 
 from antares.datamanager.core.error_context import EnrichedError, handle_error
-from antares.datamanager.core.theme_tags import ExecutionContext, get_current_theme, get_current_theme_stack, track_theme
+from antares.datamanager.core.theme_tags import (
+    ExecutionContext,
+    get_current_theme,
+    get_current_theme_stack,
+    track_theme,
+)
 
 
 class TestThemeTags:
@@ -73,8 +78,9 @@ class TestEnrichedError:
     def test_enriched_error_basic(self):
         """Test basic error enrichment without executionContext."""
         from antares.datamanager.core.theme_tags import _last_captured_stack
+
         _last_captured_stack.set([])  # Reset captured stack
-        
+
         exc = ValueError("Test error")
         enriched = EnrichedError(exc)
 

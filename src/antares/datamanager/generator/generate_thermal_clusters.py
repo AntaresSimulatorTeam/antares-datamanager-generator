@@ -71,9 +71,7 @@ def generate_thermal_clusters(
     start_time = time.time()
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "generate_thermal_clusters"})
-    logger.info(
-        f"Generating thermal clusters for area: {area_obj.name}", extra=extra
-    )
+    logger.info(f"Generating thermal clusters for area: {area_obj.name}", extra=extra)
 
     # Thermals
     for cluster_name, values in thermals.items():
@@ -98,7 +96,8 @@ def generate_thermal_clusters(
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_thermal_clusters"})
     logger.info(
-        f"Thermal clusters generation completed for area {area_obj.name}", extra=extra,
+        f"Thermal clusters generation completed for area {area_obj.name}",
+        extra=extra,
     )
 
 
@@ -194,7 +193,8 @@ def create_prepro_data_matrix(data: Dict[str, Any], unit_count: int, first_month
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_prepro_data_matrix"})
         logger.info(
-            "fo_monthly_rate or po_monthly_rate area empty skipping modulation matrix generation.", extra=extra,
+            "fo_monthly_rate or po_monthly_rate area empty skipping modulation matrix generation.",
+            extra=extra,
         )
         return pd.DataFrame()  # empty DF
 
@@ -267,7 +267,8 @@ def create_modulation_matrix(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_modulation_matrix"})
         logger.info(
-            "cluster_modulation is empty, skipping thermal modulation matrix generation.", extra=extra,
+            "cluster_modulation is empty, skipping thermal modulation matrix generation.",
+            extra=extra,
         )
         data = np.tile([1, 1, 1, 0], (8760, 1))
         return pd.DataFrame(data)
@@ -283,9 +284,7 @@ def create_modulation_matrix(
     if cm_file is None and mr_file is None:
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_modulation_matrix"})
-        logger.info(
-            "No CM or MR file found, using default modulation matrix.", extra=extra
-        )
+        logger.info("No CM or MR file found, using default modulation matrix.", extra=extra)
         data = np.tile([1, 1, 1, 0], (8760, 1))
         return pd.DataFrame(data)
 
@@ -393,7 +392,8 @@ def create_modulation_me_matrix(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_modulation_me_matrix"})
         logger.info(
-            "cluster_modulation is empty, skipping thermal modulation matrix generation.", extra=extra,
+            "cluster_modulation is empty, skipping thermal modulation matrix generation.",
+            extra=extra,
         )
         data = np.tile([1, 1, 1, 0], (8760, 1))
         return pd.DataFrame(data)
@@ -422,9 +422,7 @@ def create_modulation_me_matrix(
             val = df[column_name]
             extra = get_theme_for_logging() or {}
             extra.update({"methodName": "create_modulation_me_matrix"})
-            logger.info(
-                f"{val_key} file '{file_path}' size: {len(val)}", extra=extra
-            )
+            logger.info(f"{val_key} file '{file_path}' size: {len(val)}", extra=extra)
 
         resolved_values.append(val)
 
@@ -483,9 +481,7 @@ def generate_thermal_me_clusters(
     for cluster_name, values in thermals.items():
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "generate_thermal_me_clusters"})
-        logger.info(
-            f"Creating thermal ME cluster: {cluster_name}", extra=extra
-        )
+        logger.info(f"Creating thermal ME cluster: {cluster_name}", extra=extra)
 
         modulation_matrix = create_modulation_me_matrix(cluster_name, values, used_files=used_files)
 

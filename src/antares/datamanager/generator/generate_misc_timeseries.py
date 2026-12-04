@@ -65,7 +65,8 @@ def generate_misc_timeseries(
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_misc_timeseries"})
     logger.info(
-        f"Processing {area_name} completed", extra=extra,
+        f"Processing {area_name} completed",
+        extra=extra,
     )
 
 
@@ -111,7 +112,8 @@ def build_misc_timeseries_matrix(
         logger.debug(
             "Ignored MISC groups for area=%s groups=%s",
             area_name,
-            sorted(unmapped_groups_found), extra=extra,
+            sorted(unmapped_groups_found),
+            extra=extra,
         )
 
     return matrix

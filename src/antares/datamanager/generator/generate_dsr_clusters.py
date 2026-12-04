@@ -78,9 +78,7 @@ def generate_dsr_clusters(
             else:
                 extra = get_theme_for_logging() or {}
                 extra.update({"methodName": "generate_dsr_clusters"})
-                logger.warning(
-                    f"DSR CM file '{cm_file}' not found at {cm_path}", extra=extra
-                )
+                logger.warning(f"DSR CM file '{cm_file}' not found at {cm_path}", extra=extra)
 
     # 2. Create clusters with normalized modulation
     for cluster_name, values in dsr.items():
@@ -99,8 +97,10 @@ def generate_dsr_clusters(
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_dsr_clusters"})
     logger.info(
-        f"DSR clusters generation completed for area {area_obj.name}", extra=extra,
+        f"DSR clusters generation completed for area {area_obj.name}",
+        extra=extra,
     )
+
 
 @track_theme(ExecutionContext.DSR_CAPACITY_MODULATION)
 def create_dsr_modulation_matrix_from_series(series: "pd.Series[Any] | None") -> pd.DataFrame:
@@ -115,7 +115,8 @@ def create_dsr_modulation_matrix_from_series(series: "pd.Series[Any] | None") ->
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_dsr_modulation_matrix_from_series"})
         logger.info(
-            "DSR modulation series is None, skipping dsr modulation matrix generation.", extra=extra,
+            "DSR modulation series is None, skipping dsr modulation matrix generation.",
+            extra=extra,
         )
         data = np.tile([1, 1, 1, 0], (8760, 1))
         return pd.DataFrame(data)
@@ -124,7 +125,8 @@ def create_dsr_modulation_matrix_from_series(series: "pd.Series[Any] | None") ->
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "create_dsr_modulation_matrix_from_series"})
     logger.info(
-        f"Final dsr modulation matrix shape: {df.shape}", extra=extra,
+        f"Final dsr modulation matrix shape: {df.shape}",
+        extra=extra,
     )
     return df
 
@@ -147,7 +149,8 @@ def _create_dsr_binding_constraints(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "_create_dsr_binding_constraints"})
     logger.info(
-        f"DSR constraints generated for {area_name}: {cluster_name}", extra=extra,
+        f"DSR constraints generated for {area_name}: {cluster_name}",
+        extra=extra,
     )
     bc_name, bc_term_name = _build_dsr_constraint_names(area_name, cluster_name)
 
@@ -168,7 +171,8 @@ def _create_dsr_binding_constraints(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "_create_dsr_binding_constraints"})
     logger.debug(
-        f"Generated less term matrix for {bc_name}: {less_term_matrix.shape}", extra=extra,
+        f"Generated less term matrix for {bc_name}: {less_term_matrix.shape}",
+        extra=extra,
     )
 
     study.create_binding_constraint(
@@ -181,8 +185,10 @@ def _create_dsr_binding_constraints(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "_create_dsr_binding_constraints"})
     logger.info(
-        f"Created binding constraint {bc_name} for area {area_name}", extra=extra,
+        f"Created binding constraint {bc_name} for area {area_name}",
+        extra=extra,
     )
+
 
 @track_theme(ExecutionContext.DSR)
 def generate_dsr_binding_constraints(
@@ -228,8 +234,10 @@ def generate_dsr_binding_constraints(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "generate_dsr_binding_constraints"})
     logger.info(
-        f"Generated coupling constraints matrix with shape {less_term_matrix.shape}", extra=extra,
+        f"Generated coupling constraints matrix with shape {less_term_matrix.shape}",
+        extra=extra,
     )
+
 
 @track_theme(ExecutionContext.DSR)
 def create_dsr_cluster(
@@ -305,7 +313,8 @@ def create_dsr_prepro_data_matrix(data: Dict[str, Any], first_month: Optional[Mo
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_dsr_prepro_data_matrix"})
         logger.info(
-            "fo_monthly_rate area empty skipping modulation matrix generation.", extra=extra,
+            "fo_monthly_rate area empty skipping modulation matrix generation.",
+            extra=extra,
         )
         return pd.DataFrame()
 

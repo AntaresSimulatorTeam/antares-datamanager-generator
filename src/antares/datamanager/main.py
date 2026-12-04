@@ -17,6 +17,9 @@ from typing import Annotated
 
 import uvicorn
 
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
 from antares.datamanager.core.app_info import AppInfoModel, get_app_info
 from antares.datamanager.core.dependencies import get_study_factory
 from antares.datamanager.core.error_context import handle_error
@@ -25,8 +28,6 @@ from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_
 from antares.datamanager.exceptions.exceptions import APIGenerationError, AreaGenerationError, LinkGenerationError
 from antares.datamanager.generator.generate_study_process import generate_study
 from antares.datamanager.generator.study_adapters import StudyFactory
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
 
 # Logger basic configuration for ecs
 logging.basicConfig(level=logging.INFO)
@@ -63,7 +64,8 @@ def create_study(study_id: str, factory: Annotated[StudyFactory, Depends(get_stu
         extra.update({"study_id": study_id, **enriched.get_enriched_logs_data()})
         logger.exception(
             "File not found while generating study",
-            exc_info=True, extra=extra,
+            exc_info=True,
+            extra=extra,
         )
         raise HTTPException(status_code=404, detail=enriched.get_user_message())
     except (APIGenerationError, AreaGenerationError, LinkGenerationError) as e:
@@ -72,7 +74,8 @@ def create_study(study_id: str, factory: Annotated[StudyFactory, Depends(get_stu
         extra.update({"study_id": study_id, **enriched.get_enriched_logs_data()})
         logger.exception(
             "Generation error",
-            exc_info=True, extra=extra,
+            exc_info=True,
+            extra=extra,
         )
         raise HTTPException(status_code=500, detail=enriched.get_user_message())
     except Exception as e:
@@ -81,7 +84,8 @@ def create_study(study_id: str, factory: Annotated[StudyFactory, Depends(get_stu
         extra.update({"study_id": study_id, **enriched.get_enriched_logs_data()})
         logger.exception(
             "Internal error while generating study",
-            exc_info=True, extra=extra,
+            exc_info=True,
+            extra=extra,
         )
         raise HTTPException(status_code=500, detail=enriched.get_user_message())
 
@@ -94,7 +98,8 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     extra.update({"method": request.method, "path": str(request.url), **enriched.get_enriched_logs_data()})
     logger.exception(
         "Unhandled exception on request",
-        exc_info=True, extra=extra,
+        exc_info=True,
+        extra=extra,
     )
     return JSONResponse(status_code=500, content={"detail": enriched.get_user_message()})
 

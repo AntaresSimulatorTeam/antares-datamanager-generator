@@ -16,7 +16,7 @@ Integration test demonstrating error enrichment with HVDC example from the issue
 
 import pytest
 
-from antares.datamanager.core.error_context import EnrichedError, handle_error
+from antares.datamanager.core.error_context import handle_error
 from antares.datamanager.core.theme_tags import ExecutionContext, _last_captured_stack, track_theme
 
 
@@ -47,7 +47,7 @@ def test_hvdc_error_simulation():
     def _generate_hvdc_ts(link_data_lower: dict):
         """Simulates HVDC timeseries generation - where the actual error is raised."""
         # Simulating the error from np.minimum with None values
-        hvdc_nb = min(
+        _hvdc_nb = min(
             link_data_lower.get("hvdcnbdirect", 1),
             link_data_lower.get("hvdcnbindirect", 1),
         )
@@ -74,7 +74,10 @@ def test_hvdc_error_simulation():
             logs_data = enriched.get_enriched_logs_data()
             assert logs_data["executionContext"] == "LINK"
             assert len(logs_data["call_stack"]) == 4
-            assert logs_data["call_path"] == "generate_study → add_links_to_study → generate_link_capacity_df → _generate_hvdc_ts"
+            assert (
+                logs_data["call_path"]
+                == "generate_study → add_links_to_study → generate_link_capacity_df → _generate_hvdc_ts"
+            )
 
             # Print what the user would see
             print(f"\nEnriched Error Message:\n{user_message}")
@@ -97,7 +100,7 @@ def test_thermal_error_enrichment():
         """Calculate thermal economic parameters."""
         raise ValueError(f"Invalid thermal data for cluster {cluster_name}: missing fuel cost")
 
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError) as _exc_info:
         try:
             process_thermal_cluster("FR_THERMAL_01")
         except Exception as e:

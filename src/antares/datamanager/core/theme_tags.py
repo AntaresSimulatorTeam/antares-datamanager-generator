@@ -11,6 +11,7 @@
 # This file is part of the Antares project.
 
 import functools
+
 from contextvars import ContextVar
 from enum import Enum
 from typing import Any, Callable, TypeVar
@@ -20,6 +21,7 @@ F = TypeVar("F", bound=Callable[..., Any])
 
 class ExecutionContext(Enum):
     """ExecutionContext tags for categorizing generator functions and modules."""
+
     AREA = "AREA"
     AREA_ME = "AREA_ME"
     LINK = "LINK"
@@ -122,6 +124,7 @@ def track_theme(executionContext: ExecutionContext) -> Callable[[F], F]:
         def generate_link_capacity_df(link_data):
             ...
     """
+
     def decorator(func: F) -> F:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -131,7 +134,7 @@ def track_theme(executionContext: ExecutionContext) -> Callable[[F], F]:
             token = _theme_stack.set(stack)
             try:
                 return func(*args, **kwargs)
-            except Exception as exc:
+            except Exception:
                 # Capture the full stack at the time of exception if not already captured
                 # Only the innermost exception should capture it (don't overwrite if already set)
                 if not _last_captured_stack.get():
@@ -140,5 +143,7 @@ def track_theme(executionContext: ExecutionContext) -> Callable[[F], F]:
             finally:
                 # Reset to the previous stack
                 _theme_stack.reset(token)
+
         return wrapper  # type: ignore[return-value]
+
     return decorator

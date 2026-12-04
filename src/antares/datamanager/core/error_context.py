@@ -10,17 +10,23 @@
 #
 # This file is part of the Antares project.
 
-import sys
 import traceback
+
 from typing import Any
 
-from antares.datamanager.core.theme_tags import ExecutionContext, get_last_captured_stack, track_theme, _last_captured_stack
+from antares.datamanager.core.theme_tags import (
+    ExecutionContext,
+    _last_captured_stack,
+    get_last_captured_stack,
+    track_theme,
+)
 
 
 class EnrichedError:
     """
     Wrapper for enriched error information with executionContext and call stack.
     """
+
     def __init__(self, exc: Exception):
         self.exception = exc
         self.exc_type = type(exc).__name__

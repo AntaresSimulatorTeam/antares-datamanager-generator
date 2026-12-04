@@ -137,7 +137,8 @@ class FlowbasedFileReader:
         extra = get_theme_for_logging() or {}
         extra.update({"weight_path": str(weight_path), "rows": str(len(weight_df)), "methodName": "read_weight_file"})
         logger.info(
-            "Loaded flowbased weight file", extra=extra,
+            "Loaded flowbased weight file",
+            extra=extra,
         )
         return weight_df.set_index("Name")
 
@@ -171,11 +172,16 @@ class FlowbasedFileReader:
             )
 
         extra = get_theme_for_logging() or {}
-        extra.update({"second_member_path": str(second_member_path),
+        extra.update(
+            {
+                "second_member_path": str(second_member_path),
                 "rows": str(len(second_member_df)),
-                "methodName": "read_second_member_file",})
+                "methodName": "read_second_member_file",
+            }
+        )
         logger.info(
-            "Loaded flowbased second member file", extra=extra,
+            "Loaded flowbased second member file",
+            extra=extra,
         )
         return second_member_df
 
@@ -219,12 +225,17 @@ class FlowbasedFileReader:
             )
 
         extra = get_theme_for_logging() or {}
-        extra.update({"ts_path": str(ts_path),
+        extra.update(
+            {
+                "ts_path": str(ts_path),
                 "rows": str(len(result_df)),
                 "columns": str(result_df.shape[1]),
-                "methodName": "read_ts_file",})
+                "methodName": "read_ts_file",
+            }
+        )
         logger.info(
-            "Loaded flowbased ts file", extra=extra,
+            "Loaded flowbased ts file",
+            extra=extra,
         )
 
         return result_df
@@ -255,9 +266,7 @@ def generate_flowbased_binding_constraints(
     start_time = time.time()
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "generate_flowbased_binding_constraints"})
-    logger.info(
-        "Processing flowbased binding constraints...", extra=extra
-    )
+    logger.info("Processing flowbased binding constraints...", extra=extra)
 
     trajectory_directory = _resolve_trajectory_directory(flowbased_data)
 
@@ -314,16 +323,22 @@ def generate_flowbased_binding_constraints(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "generate_flowbased_binding_constraints"})
         logger.info(
-            f"Created flowbased binding constraint {constraint_name}", extra=extra,
+            f"Created flowbased binding constraint {constraint_name}",
+            extra=extra,
         )
 
     _wire_scenario_builder(study, group_name, n_columns, nb_years)
     generate_restriction_ahc_constraints(study, flowbased_data, nb_years, used_files)
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": str(round(time.time() - start_time, 3)),
-            "methodName": "generate_flowbased_binding_constraints",})
+    extra.update(
+        {
+            "executionTime": str(round(time.time() - start_time, 3)),
+            "methodName": "generate_flowbased_binding_constraints",
+        }
+    )
     logger.info(
-        "Processing flowbased binding constraints completed", extra=extra,
+        "Processing flowbased binding constraints completed",
+        extra=extra,
     )
     return allocation
 
@@ -462,7 +477,8 @@ def generate_restriction_ahc_constraints(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "generate_restriction_ahc_constraints"})
         logger.info(
-            f"Created Flow-Based restriction constraint {name}", extra=extra,
+            f"Created Flow-Based restriction constraint {name}",
+            extra=extra,
         )
 
     if scenario_groups:
@@ -501,9 +517,7 @@ def create_flowbased_areas_and_links(
         study.create_area(area_name=area_name)
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_flowbased_areas_and_links"})
-        logger.info(
-            f"Created flowbased virtual area {area_name}", extra=extra
-        )
+        logger.info(f"Created flowbased virtual area {area_name}", extra=extra)
 
     interconnectors = _get_interconnector_sources(study, flowbased_data)
     created_interconnector_connectors: set[str] = set()
@@ -535,9 +549,12 @@ def create_flowbased_areas_and_links(
     source_links = [source_link for _, _, source_link in interconnectors.values()]
     _delete_links(study, [*source_links, *_get_direct_links(study, HUB_AREAS)])
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "create_flowbased_areas_and_links"})
+    extra.update(
+        {"executionTime": str(round(time.time() - start_time, 3)), "methodName": "create_flowbased_areas_and_links"}
+    )
     logger.info(
-        "Processing flowbased areas and links completed", extra=extra,
+        "Processing flowbased areas and links completed",
+        extra=extra,
     )
 
 
@@ -622,9 +639,7 @@ def _delete_links(study: Study, links: list[Any]) -> None:
             raise FlowbasedGenerationError(f"Could not delete direct link {link.id}: {exc}") from exc
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_delete_links"})
-        logger.info(
-            f"Deleted direct link {link.id} (replaced by Flow-Based path)", extra=extra
-        )
+        logger.info(f"Deleted direct link {link.id} (replaced by Flow-Based path)", extra=extra)
 
 
 def _parse_link_name(name: Any) -> tuple[str, str]:
@@ -660,7 +675,8 @@ def _create_flowbased_link(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_create_flowbased_link"})
         logger.info(
-            f"Created flowbased link {link_name} (transmission_capacities={transmission_capacities})", extra=extra,
+            f"Created flowbased link {link_name} (transmission_capacities={transmission_capacities})",
+            extra=extra,
         )
         return
 
@@ -1028,6 +1044,7 @@ def _wire_scenario_builder_groups(study: Study, groups: dict[str, int], nb_years
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_wire_scenario_builder_groups"})
         logger.info(
-            f"Wired flowbased scenario builder group={group_name} nb_years={nb_years} n_columns={n_columns}", extra=extra,
+            f"Wired flowbased scenario builder group={group_name} nb_years={nb_years} n_columns={n_columns}",
+            extra=extra,
         )
     study.set_scenario_builder(scenario_builder)

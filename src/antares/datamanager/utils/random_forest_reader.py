@@ -15,10 +15,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from sklearn_pmml_model.ensemble import PMMLForestClassifier
+
 from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from antares.datamanager.exceptions.exceptions import PmmlModelError
 from antares.datamanager.logs.logging_setup import get_logger
-from sklearn_pmml_model.ensemble import PMMLForestClassifier
 
 logger = get_logger(__name__)
 

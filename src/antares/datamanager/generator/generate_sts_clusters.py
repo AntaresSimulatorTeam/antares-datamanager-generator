@@ -276,5 +276,6 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_sts_clusters"})
     logger.info(
-        "Processing sts_clusters completed", extra=extra,
+        "Processing sts_clusters completed",
+        extra=extra,
     )

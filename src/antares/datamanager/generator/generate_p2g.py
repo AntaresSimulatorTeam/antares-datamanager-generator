@@ -338,9 +338,7 @@ def build_binding_constraint(study: Study, area_name: str, capacity: float) -> N
     )
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "build_binding_constraint"})
-    logger.info(
-        f"Created P2G base binding constraint {constraint_name}", extra=extra
-    )
+    logger.info(f"Created P2G base binding constraint {constraint_name}", extra=extra)
 
 
 @track_theme(ExecutionContext.P2G_CAPACITY_COST)
@@ -421,7 +419,9 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
             if not isinstance(links_data, dict) or not any(
                 isinstance(link_info, dict) and link_info.get("capacity", 0.0) != 0 for link_info in links_data.values()
             ):
-                logger.info("Skipping P2G base area: no nonzero link capacity configured", extra=get_theme_for_logging())
+                logger.info(
+                    "Skipping P2G base area: no nonzero link capacity configured", extra=get_theme_for_logging()
+                )
                 continue
 
         virtual_area = f"{AREA_PREFIX}{p2g_type}"
@@ -479,7 +479,8 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_p2g"})
     logger.info(
-        "Processing p2g completed", extra=extra,
+        "Processing p2g completed",
+        extra=extra,
     )
 
 
@@ -544,9 +545,7 @@ def _process_single_asservi_link(
     if not res_clusters:
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_process_single_asservi_link"})
-        logger.warning(
-            f"No renewables found for area {area_name}", extra=extra
-        )
+        logger.warning(f"No renewables found for area {area_name}", extra=extra)
         return None
 
     try:
@@ -559,7 +558,8 @@ def _process_single_asservi_link(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_process_single_asservi_link"})
         logger.warning(
-            f"Could not generate H2 profile for area {area_name}: {e}", extra=extra,
+            f"Could not generate H2 profile for area {area_name}: {e}",
+            extra=extra,
         )
         return None
 

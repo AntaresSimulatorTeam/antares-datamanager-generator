@@ -161,7 +161,8 @@ def generate_nuclear_modulation_binding_constraints(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "generate_nuclear_modulation_binding_constraints"})
     logger.info(
-        "Processing nuclear modulation binding constraints...", extra=extra,
+        "Processing nuclear modulation binding constraints...",
+        extra=extra,
     )
 
     _require_keys(nuclear_modulation_binding_constraints, _REQUIRED_MODULATION_KEYS, "nuclear_modulation")
@@ -187,10 +188,15 @@ def generate_nuclear_modulation_binding_constraints(
         )
 
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": str(round(time.time() - start_time, 3)),
-            "methodName": "generate_nuclear_modulation_binding_constraints",})
+    extra.update(
+        {
+            "executionTime": str(round(time.time() - start_time, 3)),
+            "methodName": "generate_nuclear_modulation_binding_constraints",
+        }
+    )
     logger.info(
-        "Processing nuclear modulation binding constraints completed", extra=extra,
+        "Processing nuclear modulation binding constraints completed",
+        extra=extra,
     )
 
 
@@ -254,7 +260,8 @@ def _create_nuclear_modulation_constraint(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "_create_nuclear_modulation_constraint"})
     logger.info(
-        f"Created nuclear modulation binding constraint {name}", extra=extra,
+        f"Created nuclear modulation binding constraint {name}",
+        extra=extra,
     )
 
 
@@ -272,7 +279,8 @@ def generate_nuclear_talon_binding_constraint(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "generate_nuclear_talon_binding_constraint"})
     logger.info(
-        "Processing nuclear talon binding constraint...", extra=extra,
+        "Processing nuclear talon binding constraint...",
+        extra=extra,
     )
 
     _require_keys(nuclear_talon_binding_constraint, _REQUIRED_TALON_KEYS, "nuclear_talon")
@@ -309,13 +317,19 @@ def generate_nuclear_talon_binding_constraint(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "generate_nuclear_talon_binding_constraint"})
     logger.info(
-        f"Created nuclear talon binding constraint {NUCLEAR_TALON_CONSTRAINT_NAME}", extra=extra,
+        f"Created nuclear talon binding constraint {NUCLEAR_TALON_CONSTRAINT_NAME}",
+        extra=extra,
     )
     extra = get_theme_for_logging() or {}
-    extra.update({"executionTime": str(round(time.time() - start_time, 3)),
-            "methodName": "generate_nuclear_talon_binding_constraint",})
+    extra.update(
+        {
+            "executionTime": str(round(time.time() - start_time, 3)),
+            "methodName": "generate_nuclear_talon_binding_constraint",
+        }
+    )
     logger.info(
-        "Processing nuclear talon binding constraint completed", extra=extra,
+        "Processing nuclear talon binding constraint completed",
+        extra=extra,
     )
 
 
@@ -375,7 +389,8 @@ def generate_nuclear_availability(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "generate_nuclear_availability"})
         logger.info(
-            f"Applied nuclear availability series to cluster {cluster_name}", extra=extra,
+            f"Applied nuclear availability series to cluster {cluster_name}",
+            extra=extra,
         )
 
 

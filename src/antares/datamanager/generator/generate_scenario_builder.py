@@ -178,13 +178,12 @@ def generate_scenario_builder(study: Study, study_data: StudyData, used_files: S
     study.set_scenario_builder(sb)
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "generate_scenario_builder"})
-    logger.info(
-        "Scenario builder configuration applied to the study.", extra=extra
-    )
+    logger.info("Scenario builder configuration applied to the study.", extra=extra)
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_scenario_builder"})
     logger.info(
-        "Processing generate_scenario_builder completed", extra=extra,
+        "Processing generate_scenario_builder completed",
+        extra=extra,
     )
 
 
@@ -332,7 +331,8 @@ def _generate_scenarised_climatic_data_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
         logger.warning(
-            "No areas found in study to apply scenario.", extra=extra,
+            "No areas found in study to apply scenario.",
+            extra=extra,
         )
         return
 
@@ -351,7 +351,8 @@ def _generate_scenarised_climatic_data_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
         logger.info(
-            f"Reference nb_ts determined from load: {expected_nb_ts}", extra=extra,
+            f"Reference nb_ts determined from load: {expected_nb_ts}",
+            extra=extra,
         )
     else:
         for m in scenarised_modulos:
@@ -363,7 +364,8 @@ def _generate_scenarised_climatic_data_series(
                 extra = get_theme_for_logging() or {}
                 extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
                 logger.info(
-                    f"Reference nb_ts determined from {m}: {expected_nb_ts}", extra=extra,
+                    f"Reference nb_ts determined from {m}: {expected_nb_ts}",
+                    extra=extra,
                 )
                 break
 
@@ -371,7 +373,8 @@ def _generate_scenarised_climatic_data_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
         logger.warning(
-            "Could not determine number of TS for any modulo. Using default value 1.", extra=extra,
+            "Could not determine number of TS for any modulo. Using default value 1.",
+            extra=extra,
         )
         expected_nb_ts = 1
 
@@ -396,7 +399,8 @@ def _generate_scenarised_climatic_data_series(
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
     logger.info(
-        f"Applying scenario series of length {len(scenario_series)} (nb_ts={expected_nb_ts}) to all areas.", extra=extra,
+        f"Applying scenario series of length {len(scenario_series)} (nb_ts={expected_nb_ts}) to all areas.",
+        extra=extra,
     )
 
     # Apply to all zones (excluding specific zones for load and hydro)
@@ -424,7 +428,8 @@ def _generate_scenarised_climatic_data_series(
                     extra = get_theme_for_logging() or {}
                     extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
                     logger.error(
-                        f"Failed to get load matrix for area '{area_id}': {e}", extra=extra,
+                        f"Failed to get load matrix for area '{area_id}': {e}",
+                        extra=extra,
                     )
                 else:
                     if load_nb_ts > 1:
@@ -437,7 +442,8 @@ def _generate_scenarised_climatic_data_series(
                     extra = get_theme_for_logging() or {}
                     extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
                     logger.error(
-                        f"Failed to get hydro matrix for area '{area_id}': {e}", extra=extra,
+                        f"Failed to get hydro matrix for area '{area_id}': {e}",
+                        extra=extra,
                     )
                 else:
                     if hydro_nb_ts > 1:
@@ -460,7 +466,8 @@ def _generate_scenarised_climatic_data_series(
                             extra = get_theme_for_logging() or {}
                             extra.update({"methodName": "_generate_scenarised_renewable_scenario"})
                             logger.error(
-                                f"Failed to get {res_m} matrix for cluster '{cluster_id}' in area '{area_id}': {e}", extra=extra,
+                                f"Failed to get {res_m} matrix for cluster '{cluster_id}' in area '{area_id}': {e}",
+                                extra=extra,
                             )
                             break
                         if cluster_nb_ts > 1:
@@ -546,7 +553,8 @@ def _generate_nuclear_modulation_binding_constraints_scenario(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_nuclear_modulation_binding_constraints_scenario"})
         logger.info(
-            "No nuclear modulation binding constraints found in the study. Skipping scenarisation.", extra=extra,
+            "No nuclear modulation binding constraints found in the study. Skipping scenarisation.",
+            extra=extra,
         )
         return
 
@@ -573,7 +581,8 @@ def _generate_nuclear_modulation_binding_constraints_scenario(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_nuclear_modulation_binding_constraints_scenario"})
         logger.info(
-            "Nuclear modulation constraints have no multi-column timeseries. Skipping scenarisation.", extra=extra,
+            "Nuclear modulation constraints have no multi-column timeseries. Skipping scenarisation.",
+            extra=extra,
         )
         return
 
@@ -582,7 +591,8 @@ def _generate_nuclear_modulation_binding_constraints_scenario(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_nuclear_modulation_binding_constraints_scenario"})
         logger.warning(
-            "No group defined on nuclear modulation binding constraints.", extra=extra,
+            "No group defined on nuclear modulation binding constraints.",
+            extra=extra,
         )
         return
 
@@ -591,7 +601,8 @@ def _generate_nuclear_modulation_binding_constraints_scenario(
         extra.update({"methodName": "_generate_scenarised_nuclear_scenario"})
         logger.info(
             f"Applying nuclear modulation scenario series of length {len(scenario_series)} "
-            f"(nb_ts={expected_nb_ts}) to constraint group '{group_str}'.", extra=extra,
+            f"(nb_ts={expected_nb_ts}) to constraint group '{group_str}'.",
+            extra=extra,
         )
         sb.binding_constraint.get_group(group_str).set_new_scenario(scenario_series)
 
@@ -619,7 +630,8 @@ def _generate_area_thermal_clusters_scenario(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_area_thermal_clusters_scenario"})
         logger.warning(
-            f"No areas found in study to apply {group_label}{area_name} scenario.", extra=extra,
+            f"No areas found in study to apply {group_label}{area_name} scenario.",
+            extra=extra,
         )
         return
 
@@ -643,7 +655,8 @@ def _generate_area_thermal_clusters_scenario(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_area_thermal_clusters_scenario"})
         logger.warning(
-            f"{area_name} area not found in study to apply {group_label}{area_name} scenario.", extra=extra,
+            f"{area_name} area not found in study to apply {group_label}{area_name} scenario.",
+            extra=extra,
         )
         return
 
@@ -701,7 +714,8 @@ def _generate_area_thermal_clusters_scenario(
                         extra = get_theme_for_logging() or {}
                         extra.update({"methodName": "_generate_area_thermal_clusters_scenario"})
                         logger.error(
-                            f"Failed to read file {file_path} for thermal cluster {cluster_id}: {e}", extra=extra,
+                            f"Failed to read file {file_path} for thermal cluster {cluster_id}: {e}",
+                            extra=extra,
                         )
 
         # 2. Fallback to get_series_matrix from cluster_obj if available
@@ -714,14 +728,16 @@ def _generate_area_thermal_clusters_scenario(
                 extra = get_theme_for_logging() or {}
                 extra.update({"methodName": "_generate_area_thermal_clusters_scenario"})
                 logger.debug(
-                    f"Could not get series matrix from cluster {cluster_id}: {e}", extra=extra,
+                    f"Could not get series matrix from cluster {cluster_id}: {e}",
+                    extra=extra,
                 )
 
         if nb_ts <= 1:
             extra = get_theme_for_logging() or {}
             extra.update({"methodName": "_generate_area_thermal_clusters_scenario"})
             logger.info(
-                f"Thermal cluster '{cluster_id}' has no multi-column timeseries. Skipping scenarisation.", extra=extra,
+                f"Thermal cluster '{cluster_id}' has no multi-column timeseries. Skipping scenarisation.",
+                extra=extra,
             )
             continue
 
@@ -731,7 +747,8 @@ def _generate_area_thermal_clusters_scenario(
         extra.update({"methodName": "_generate_scenarised_thermal_scenario"})
         logger.info(
             f"Applying {group_label}thermal scenario series of length {len(scenario_series)} "
-            f"(nb_ts={nb_ts}) to {area_name} cluster '{cluster_id}'.", extra=extra,
+            f"(nb_ts={nb_ts}) to {area_name} cluster '{cluster_id}'.",
+            extra=extra,
         )
         sb.thermal.get_cluster(target_area_id, cluster_id).set_new_scenario(scenario_series)
 
@@ -813,7 +830,8 @@ def _generate_scenarised_links_series(
                 extra = get_theme_for_logging() or {}
                 extra.update({"methodName": "_generate_scenarised_links_series"})
                 logger.debug(
-                    f"Could not get capacity direct from study link {link_id}: {e}", extra=extra,
+                    f"Could not get capacity direct from study link {link_id}: {e}",
+                    extra=extra,
                 )
 
         # 2. If not found, look up in study_data.links and generate capacity DataFrame
@@ -843,14 +861,16 @@ def _generate_scenarised_links_series(
                     extra = get_theme_for_logging() or {}
                     extra.update({"methodName": "_generate_scenarised_links_series"})
                     logger.error(
-                        f"Failed to generate link capacity for link {link_id}: {e}", extra=extra,
+                        f"Failed to generate link capacity for link {link_id}: {e}",
+                        extra=extra,
                     )
 
         if nb_ts <= 1:
             extra = get_theme_for_logging() or {}
             extra.update({"methodName": "_generate_scenarised_links_series"})
             logger.info(
-                f"Link '{link_id}' has no multi-column timeseries. Skipping scenarisation.", extra=extra,
+                f"Link '{link_id}' has no multi-column timeseries. Skipping scenarisation.",
+                extra=extra,
             )
             continue
 
@@ -859,7 +879,8 @@ def _generate_scenarised_links_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_link_scenario"})
         logger.info(
-            f"Applying link scenario series of length {len(scenario_series)} (nb_ts={nb_ts}) to link '{link_id}'.", extra=extra,
+            f"Applying link scenario series of length {len(scenario_series)} (nb_ts={nb_ts}) to link '{link_id}'.",
+            extra=extra,
         )
         sb.link.get_link(link_id).set_new_scenario(scenario_series)
 
@@ -986,7 +1007,8 @@ def _generate_scenarised_sts_inflows_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_sts_inflows_series"})
         logger.warning(
-            "ScenarioBuilder does not support storage_inflows (study version may be < 9.3).", extra=extra,
+            "ScenarioBuilder does not support storage_inflows (study version may be < 9.3).",
+            extra=extra,
         )
         return
 
@@ -995,7 +1017,8 @@ def _generate_scenarised_sts_inflows_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_sts_inflows_series"})
         logger.warning(
-            "No areas found in study to apply STS inflows scenario.", extra=extra,
+            "No areas found in study to apply STS inflows scenario.",
+            extra=extra,
         )
         return
 
@@ -1103,7 +1126,8 @@ def _generate_scenarised_sts_inflows_series(
                         extra = get_theme_for_logging() or {}
                         extra.update({"methodName": "_generate_scenarised_sts_inflows_series"})
                         logger.debug(
-                            f"Could not get storage inflows from cluster {storage_id_str} via {method_name}: {e}", extra=extra,
+                            f"Could not get storage inflows from cluster {storage_id_str} via {method_name}: {e}",
+                            extra=extra,
                         )
 
             # 2. Fallback: try to get nb_ts from series file in study_data
@@ -1135,7 +1159,8 @@ def _generate_scenarised_sts_inflows_series(
                             extra = get_theme_for_logging() or {}
                             extra.update({"methodName": "_generate_scenarised_sts_inflows_series"})
                             logger.error(
-                                f"Failed to read file {file_path} for STS cluster {storage_id_str}: {e}", extra=extra,
+                                f"Failed to read file {file_path} for STS cluster {storage_id_str}: {e}",
+                                extra=extra,
                             )
 
             if nb_ts <= 1:
@@ -1143,7 +1168,8 @@ def _generate_scenarised_sts_inflows_series(
                 extra.update({"methodName": "_generate_scenarised_sts_inflows_series"})
                 logger.info(
                     f"STS cluster '{storage_id_str}' in area '{area_id_str}' has no multi-column inflows "
-                    "timeseries. Skipping scenarisation.", extra=extra,
+                    "timeseries. Skipping scenarisation.",
+                    extra=extra,
                 )
                 configured_clusters.add((area_id_str, storage_id_str))
                 continue
@@ -1154,7 +1180,8 @@ def _generate_scenarised_sts_inflows_series(
             extra.update({"methodName": "_generate_scenarised_sts_inflows_series"})
             logger.info(
                 f"Applying STS inflows scenario series of length {len(scenario_series)} "
-                f"(nb_ts={nb_ts}) to area '{area_id_str}' STS cluster '{storage_id_str}'.", extra=extra,
+                f"(nb_ts={nb_ts}) to area '{area_id_str}' STS cluster '{storage_id_str}'.",
+                extra=extra,
             )
             storage_inflows.get_storage(area_id_str, storage_id_str).set_new_scenario(scenario_series)
             configured_clusters.add((area_id_str, storage_id_str))
@@ -1172,7 +1199,8 @@ def _generate_scenarised_sts_constraints_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_sts_constraints_series"})
         logger.warning(
-            "ScenarioBuilder does not support storage_constraints (study version may be < 9.3).", extra=extra,
+            "ScenarioBuilder does not support storage_constraints (study version may be < 9.3).",
+            extra=extra,
         )
         return
 
@@ -1181,7 +1209,8 @@ def _generate_scenarised_sts_constraints_series(
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_generate_scenarised_sts_constraints_series"})
         logger.warning(
-            "No areas found in study to apply STS constraints scenario.", extra=extra,
+            "No areas found in study to apply STS constraints scenario.",
+            extra=extra,
         )
         return
 
@@ -1325,7 +1354,8 @@ def _generate_scenarised_sts_constraints_series(
                                     extra = get_theme_for_logging() or {}
                                     extra.update({"methodName": "_generate_scenarised_sts_constraints_series"})
                                     logger.error(
-                                        f"Failed to read file {file_path} for STS constraint '{c_id_str}' in cluster '{storage_id_str}': {e}", extra=extra,
+                                        f"Failed to read file {file_path} for STS constraint '{c_id_str}' in cluster '{storage_id_str}': {e}",
+                                        extra=extra,
                                     )
 
                     # Try to get nb_ts from existing matrix on storage if available
@@ -1350,7 +1380,8 @@ def _generate_scenarised_sts_constraints_series(
                             extra = get_theme_for_logging() or {}
                             extra.update({"methodName": "_generate_scenarised_sts_constraints_series"})
                             logger.debug(
-                                f"Could not get constraint term from storage {storage_id_str}: {e}", extra=extra,
+                                f"Could not get constraint term from storage {storage_id_str}: {e}",
+                                extra=extra,
                             )
 
                     if nb_ts <= 1:
@@ -1358,7 +1389,8 @@ def _generate_scenarised_sts_constraints_series(
                         extra.update({"methodName": "_generate_scenarised_sts_constraints_series"})
                         logger.info(
                             f"STS constraint '{c_id_str}' in cluster '{storage_id_str}' "
-                            f"(area '{area_id_str}') has no multi-column timeseries. Skipping scenarisation.", extra=extra,
+                            f"(area '{area_id_str}') has no multi-column timeseries. Skipping scenarisation.",
+                            extra=extra,
                         )
                         continue
 
@@ -1368,7 +1400,8 @@ def _generate_scenarised_sts_constraints_series(
                     extra.update({"methodName": "_generate_scenarised_sts_constraints_series"})
                     logger.info(
                         f"Applying STS constraints scenario series of length {len(scenario_series)} "
-                        f"(nb_ts={nb_ts}) to area '{area_id_str}' STS cluster '{storage_id_str}' constraint '{c_id_str}'.", extra=extra,
+                        f"(nb_ts={nb_ts}) to area '{area_id_str}' STS cluster '{storage_id_str}' constraint '{c_id_str}'.",
+                        extra=extra,
                     )
                     storage_constraints.get_constraint(area_id_str, storage_id_str, c_id_str).set_new_scenario(
                         scenario_series

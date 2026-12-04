@@ -63,7 +63,8 @@ def get_maxpower_data(area_name: str, used_files: Set[Path]) -> tuple[float, flo
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "get_maxpower_data"})
         logger.warning(
-            f"PSP maxpower file not found in used files for area {area_name}, using zero capacities for PSP link", extra=extra,
+            f"PSP maxpower file not found in used files for area {area_name}, using zero capacities for PSP link",
+            extra=extra,
         )
         return 0.0, 0.0
 
@@ -90,7 +91,8 @@ def get_maxpower_data(area_name: str, used_files: Set[Path]) -> tuple[float, flo
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "get_maxpower_data"})
         logger.info(
-            f"Loaded PSP maxpower data for {area_name}: pumping={max_pumping}, generating={max_generating}", extra=extra,
+            f"Loaded PSP maxpower data for {area_name}: pumping={max_pumping}, generating={max_generating}",
+            extra=extra,
         )
         return max_pumping, max_generating
 
@@ -141,7 +143,8 @@ def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, u
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_psp_link"})
         logger.info(
-            f"Set direct capacity ({max_pumping} MW) for PSP link {area_from}->{area_to}", extra=extra,
+            f"Set direct capacity ({max_pumping} MW) for PSP link {area_from}->{area_to}",
+            extra=extra,
         )
 
         # c) Create and set indirect capacity matrix (generating)
@@ -150,7 +153,8 @@ def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, u
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_psp_link"})
         logger.info(
-            f"Set indirect capacity ({max_generating} MW) for PSP link {area_from}->{area_to}", extra=extra,
+            f"Set indirect capacity ({max_generating} MW) for PSP link {area_from}->{area_to}",
+            extra=extra,
         )
 
         # d) Set hurdle costs to 0.01
@@ -159,14 +163,13 @@ def create_psp_link(study: Study, real_area_name: str, virtual_area_name: str, u
         link.set_parameters(df_parameters)
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "create_psp_link"})
-        logger.info(
-            f"Set hurdle costs (0.01) for PSP link {area_from}->{area_to}", extra=extra
-        )
+        logger.info(f"Set hurdle costs (0.01) for PSP link {area_from}->{area_to}", extra=extra)
 
         extra = get_theme_for_logging() or {}
         extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "create_psp_link"})
         logger.info(
-            f"Processing {real_area_name} completed", extra=extra,
+            f"Processing {real_area_name} completed",
+            extra=extra,
         )
 
     except APIGenerationError as e:

@@ -53,6 +53,7 @@ def map_res_group_to_aw(group: str) -> str:
 
     raise RESGenerationError(f"Unsupported RES group '{group}'")
 
+
 @track_theme(ExecutionContext.RES_CAPACITY)
 def resolve_res_capacity_and_enabled(
     *,
@@ -69,6 +70,7 @@ def resolve_res_capacity_and_enabled(
 
     enabled = capacity > 0.0
     return capacity, enabled
+
 
 @track_theme(ExecutionContext.RES_LOAD)
 def read_res_hourly_series(
@@ -116,6 +118,7 @@ def read_res_hourly_series(
         )
 
     return ts_df
+
 
 @track_theme(ExecutionContext.RES_LOAD)
 def resolve_and_validate_res_arrow_path(
@@ -241,7 +244,8 @@ def generate_res_clusters(
         extra = get_theme_for_logging() or {}
         extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_res_clusters"})
         logger.info(
-            f"Processing {area_name} completed", extra=extra,
+            f"Processing {area_name} completed",
+            extra=extra,
         )
         return
 
@@ -266,7 +270,8 @@ def generate_res_clusters(
             "Prepared RES cluster payload area=%s cluster=%s payload=%s",
             area_name,
             cluster_name,
-            payload, extra=extra,
+            payload,
+            extra=extra,
         )
         _register_res_outputs(
             area_obj=area_obj, cluster_name=cluster_name, payload=payload, validated_series=validated_series
@@ -275,7 +280,8 @@ def generate_res_clusters(
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(time.time() - start_time, 3)), "methodName": "generate_res_clusters"})
     logger.info(
-        f"Processing {area_name} completed", extra=extra,
+        f"Processing {area_name} completed",
+        extra=extra,
     )
 
 

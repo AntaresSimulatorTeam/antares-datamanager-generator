@@ -18,8 +18,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 from pydantic import BaseModel, Field
+
+from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
 
 # Python 3.11+ has tomllib built-in, Python 3.10 needs tomli
 if sys.version_info >= (3, 11):
@@ -72,7 +73,9 @@ def _read_build_info_from_file() -> tuple[Optional[str], Optional[str], Optional
                         try:
                             commit_time = datetime.fromisoformat(commit_time_str.replace("Z", "+00:00"))
                         except ValueError as e:
-                            logger.warning(f"Failed to parse commit time '{commit_time_str}': {e}", extra=get_theme_for_logging())
+                            logger.warning(
+                                f"Failed to parse commit time '{commit_time_str}': {e}", extra=get_theme_for_logging()
+                            )
 
                     logger.debug(f"Successfully read build info from {build_info_path}", extra=get_theme_for_logging())
                     return version, branch, commit_id, commit_time

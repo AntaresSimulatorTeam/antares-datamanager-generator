@@ -120,7 +120,8 @@ def generate_hydro(
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_hydro"})
     logger.info(
-        f"Hydro generation completed for area {resolved_area_name}", extra=extra,
+        f"Hydro generation completed for area {resolved_area_name}",
+        extra=extra,
     )
 
 
@@ -130,12 +131,15 @@ def _extract_generating_and_pumping(df: pd.DataFrame, area_name: str, is_psp: bo
         f"Extracting generating and pumping for area {area_name}. "
         f"is_psp={is_psp}, shape={df.shape}, "
         f"columns={df.columns.tolist()}",
-        extra=get_theme_for_logging()
+        extra=get_theme_for_logging(),
     )
 
     # Handle empty DataFrames
     if df.shape[1] == 0:
-        logger.warning(f"No columns found for area {area_name}. Returning zero generating and pumping series.", extra=get_theme_for_logging())
+        logger.warning(
+            f"No columns found for area {area_name}. Returning zero generating and pumping series.",
+            extra=get_theme_for_logging(),
+        )
         zeros = pd.Series(0.0, index=df.index)
         return zeros, zeros.copy()
 
@@ -156,15 +160,17 @@ def _extract_generating_and_pumping(df: pd.DataFrame, area_name: str, is_psp: bo
     if df.shape[1] >= 2:
         logger.warning(
             f"Expected columns '{generating_col}' and '{pumping_col}' "
-            f"not found for area {area_name}. Using the first two columns."
-        , extra=get_theme_for_logging())
+            f"not found for area {area_name}. Using the first two columns.",
+            extra=get_theme_for_logging(),
+        )
         return df.iloc[:, 0], df.iloc[:, 1]
 
     # PSP DataFrame with only one column
     logger.warning(
         f"PSP data for area {area_name} contains only one column. "
-        f"Returning the first column as generating and zero as pumping."
-    , extra=get_theme_for_logging())
+        f"Returning the first column as generating and zero as pumping.",
+        extra=get_theme_for_logging(),
+    )
 
     return df.iloc[:, 0], pd.Series(0.0, index=df.index)
 

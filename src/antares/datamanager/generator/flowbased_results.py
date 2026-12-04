@@ -38,7 +38,8 @@ def _staging_directory(root: Path, study_name: str) -> Iterator[Path]:
             extra = get_theme_for_logging() or {}
             extra.update({"methodName": "_staging_directory"})
             logger.error(
-                f"Previous Flow-Based results retained for recovery at {staging / 'previous'}", extra=extra,
+                f"Previous Flow-Based results retained for recovery at {staging / 'previous'}",
+                extra=extra,
             )
         else:
             shutil.rmtree(staging)
@@ -103,7 +104,8 @@ def publish_flowbased_results(
                     extra = get_theme_for_logging() or {}
                     extra.update({"methodName": "publish_flowbased_results"})
                     logger.info(
-                        f"Published Flow-Based results: {destination}", extra=extra,
+                        f"Published Flow-Based results: {destination}",
+                        extra=extra,
                     )
                     yield destination
                 except BaseException:
