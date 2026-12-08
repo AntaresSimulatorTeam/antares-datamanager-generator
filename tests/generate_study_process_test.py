@@ -1040,7 +1040,9 @@ def test_package_and_upload_local_study_success(mock_settings, mock_os, mock_shu
         _package_and_upload_local_study(study_name, study_id)
 
     # assert
-    mock_shutil.make_archive.assert_called_once_with(str(expected_study_path), "zip", root_dir=expected_study_path)
+    mock_shutil.make_archive.assert_called_once_with(
+        str(Path("/mock/nas") / study_id), "zip", root_dir=expected_study_path
+    )
     assert mock_import_api.call_count == 1
     args, _ = mock_import_api.call_args
     assert isinstance(args[0], APIconf)
