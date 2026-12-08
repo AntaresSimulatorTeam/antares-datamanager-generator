@@ -588,7 +588,7 @@ def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
         extra.update({"methodName": "_package_and_upload_local_study"})
         logger.info("Starting compression and upload of local study...", extra=extra)
 
-        zip_base_name = str(study_path)
+        zip_base_name = str(settings.nas_path / study_id)  # <study_id>.zip to avoid max char limits on linux
         archive_path = shutil.make_archive(zip_base_name, "zip", root_dir=study_path)
         execution_compression_time_s = time.time() - start_time
         extra = get_theme_for_logging() or {}
