@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Set
 
+import numpy as np
 import pandas as pd
 
 from antares.craft import (
@@ -34,6 +35,8 @@ logger = get_logger(__name__)
 
 
 STS_CSV_MARKER = ".csv"
+_COST_PREFIXES = {"cost", "variation_cost", "level_cost"}
+_DEFAULT_LEVEL_COST = -0.000001
 STS_ENABLED_BY_VALUE = {"true": True, "false": False}
 STS_OPERATOR_BY_VALUE = {operator.value: operator for operator in AdditionalConstraintOperator}
 STS_VARIABLE_BY_VALUE = {variable.value: variable for variable in AdditionalConstraintVariable}
@@ -72,8 +75,6 @@ def _extract_sts_series(values: Dict[str, Any], cluster_name: str) -> list[str]:
 
 
 def _extract_matrix(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty:
-        return df
     if df.shape[1] > 1:
         return df.iloc[:, [1]]
     return df.iloc[:, [0]]
@@ -211,6 +212,13 @@ def _create_sts_additional_constraints(
         if used_files is not None:
             used_files.add(rhs_path)
         rhs_df = pd.read_feather(rhs_path)
+        if rhs_df.empty:
+            logger.warning(
+                f"STS constraint RHS file '{rhs_filename}' for constraint '{constraint_name}' "
+                f"in cluster '{cluster_name}' is empty, skipping",
+                extra={"methodName": "_create_sts_additional_constraints"},
+            )
+            continue
         storage.set_constraint_term(constraint_name, _extract_matrix(rhs_df))
 
 
@@ -222,6 +230,11 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
     logger.info("Processing sts_clusters...", extra=extra)
 
     # Short-term storage clusters
+    series_by_cluster = {name: _extract_sts_series(values, name) for name, values in sts.items()}
+    # AntaresWeb rejects clusters lacking cost matrices when other clusters of the area define them.
+    area_has_costs = any(
+        filename.split(".")[0] in _COST_PREFIXES for series in series_by_cluster.values() for filename in series
+    )
     for cluster_name, values in sts.items():
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "generate_sts_clusters"})
@@ -229,7 +242,7 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
         properties = values.get("properties", {})
         st_storage_properties = STStorageProperties(**properties)
 
-        sts_series = _extract_sts_series(values, cluster_name)
+        sts_series = series_by_cluster[cluster_name]
 
         storage = area_obj.create_st_storage(cluster_name, st_storage_properties)
         matrix_setter_map = {
@@ -246,6 +259,7 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
         }
 
         base_dir = settings.sts_ts_directory
+        provided_costs: Set[str] = set()
 
         for filename in sts_series:
             prefix = filename.split(".")[0]
@@ -259,6 +273,12 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
                 used_files.add(file_path)
 
             df = pd.read_feather(file_path)
+            if df.empty:
+                logger.warning(
+                    f"STS matrix file '{filename}' for cluster '{cluster_name}' is empty, skipping",
+                    extra={"methodName": "generate_sts_clusters"},
+                )
+                continue
             if cost_setters is not None:
                 missing_columns = [column for column in ("stockage", "destockage") if column not in df.columns]
                 if missing_columns:
@@ -270,6 +290,20 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
                 cost_setters[1](df[["destockage"]])
             elif setter is not None:
                 setter(_extract_matrix(df))
+            if prefix in _COST_PREFIXES:
+                provided_costs.add(prefix)
+
+        if area_has_costs:
+            zeros = pd.DataFrame(np.zeros((8760, 1)))
+            default_level = pd.DataFrame(np.full((8760, 1), _DEFAULT_LEVEL_COST))
+            if "level_cost" not in provided_costs:
+                storage.set_cost_level(default_level)
+            if "cost" not in provided_costs:
+                storage.set_cost_injection(zeros)
+                storage.set_cost_withdrawal(zeros)
+            if "variation_cost" not in provided_costs:
+                storage.set_cost_variation_injection(zeros)
+                storage.set_cost_variation_withdrawal(zeros)
 
         _create_sts_additional_constraints(storage, values, base_dir, cluster_name, used_files=used_files)
 

@@ -68,6 +68,15 @@ class StorageForTest:
         self.constraint_terms[constraint_id] = matrix
 
 
+ALL_COST_CALLS = {
+    "cost_level",
+    "cost_injection",
+    "cost_withdrawal",
+    "cost_variation_injection",
+    "cost_variation_withdrawal",
+}
+
+
 @pytest.fixture
 def storage_for_test():
     return StorageForTest()
@@ -368,7 +377,119 @@ def test_generate_sts_clusters_accepts_individual_cost_series(tmp_path, monkeypa
 
     generate_sts_clusters(area, {"cluster1": {"properties": {}, "series": [filename]}})
 
-    assert set(area.last_storage.calls) == expected
+    calls = area.last_storage.calls
+    assert expected <= set(calls)
+    assert set(calls) == ALL_COST_CALLS
+    # Matrices not provided by the file are filled with defaults.
+    for key in ALL_COST_CALLS - expected:
+        assert calls[key].shape == (8760, 1)
+
+
+def test_generate_sts_clusters_fills_default_costs_when_other_cluster_has_costs(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "antares.datamanager.generator.generate_sts_clusters.settings",
+        type("S", (), {"sts_ts_directory": tmp_path}),
+    )
+    storages = {}
+
+    class MultiArea:
+        def create_st_storage(self, name, properties):
+            storages[name] = StorageForTest()
+            return storages[name]
+
+    cost = pd.DataFrame({"stockage": [1.0] * 8760, "destockage": [2.0] * 8760})
+    cost.to_feather(tmp_path / "cost.xlsx.a.arrow")
+    cost.to_feather(tmp_path / "variation_cost.xlsx.b.arrow")
+    pd.DataFrame({"date": [0.0] * 8760, "TS": [3.0] * 8760}).to_feather(tmp_path / "level_cost.xlsx.c.arrow")
+
+    generate_sts_clusters(
+        MultiArea(),
+        {
+            "with_costs": {
+                "properties": {},
+                "series": ["cost.xlsx.a.arrow", "variation_cost.xlsx.b.arrow", "level_cost.xlsx.c.arrow"],
+            },
+            "without_costs": {"properties": {}, "series": []},
+        },
+    )
+
+    assert storages["with_costs"].calls["cost_injection"].iloc[0, 0] == 1.0
+    calls = storages["without_costs"].calls
+    assert set(calls) == {
+        "cost_level",
+        "cost_injection",
+        "cost_withdrawal",
+        "cost_variation_injection",
+        "cost_variation_withdrawal",
+    }
+    for key in ("cost_injection", "cost_withdrawal", "cost_variation_injection", "cost_variation_withdrawal"):
+        assert calls[key].shape == (8760, 1)
+        assert (calls[key].to_numpy() == 0.0).all()
+    assert calls["cost_level"].shape == (8760, 1)
+    assert (calls["cost_level"].to_numpy() == -0.000001).all()
+
+
+def test_generate_sts_clusters_empty_cost_file_gets_default_matrix(tmp_path, monkeypatch, area):
+    monkeypatch.setattr(
+        "antares.datamanager.generator.generate_sts_clusters.settings",
+        type("S", (), {"sts_ts_directory": tmp_path}),
+    )
+    pd.DataFrame({"stockage": [], "destockage": []}).to_feather(tmp_path / "cost.xlsx.uuid.arrow")
+
+    generate_sts_clusters(area, {"cluster1": {"properties": {}, "series": ["cost.xlsx.uuid.arrow"]}})
+
+    calls = area.last_storage.calls
+    assert calls["cost_injection"].shape == (8760, 1)
+    assert (calls["cost_injection"].to_numpy() == 0.0).all()
+
+
+def test_generate_sts_clusters_skips_empty_file_but_sets_others(tmp_path, monkeypatch, area):
+    monkeypatch.setattr(
+        "antares.datamanager.generator.generate_sts_clusters.settings",
+        type("S", (), {"sts_ts_directory": tmp_path}),
+    )
+    pd.DataFrame({"date": [0.0, 1.0], "TS": [1.0, 2.0]}).to_feather(tmp_path / "inflows.xlsx.a.arrow")
+    pd.DataFrame({"date": [], "TS": []}).to_feather(tmp_path / "upper_curve.xlsx.b.arrow")
+
+    used_files = set()
+    generate_sts_clusters(
+        area,
+        {"cluster1": {"properties": {}, "series": ["inflows.xlsx.a.arrow", "upper_curve.xlsx.b.arrow"]}},
+        used_files,
+    )
+
+    assert set(area.last_storage.calls) == {"inflows"}
+    assert (tmp_path / "upper_curve.xlsx.b.arrow").resolve() in used_files
+
+
+def test_generate_sts_clusters_skips_empty_constraint_rhs(tmp_path, monkeypatch, area):
+    monkeypatch.setattr(
+        "antares.datamanager.generator.generate_sts_clusters.settings",
+        type("S", (), {"sts_ts_directory": tmp_path}),
+    )
+    pd.DataFrame({"time": [], "TS1": []}).to_feather(tmp_path / "daily_min.csv.uuid.arrow")
+
+    generate_sts_clusters(
+        area,
+        {
+            "cluster1": {
+                "properties": {},
+                "series": [],
+                "constraintParameters": {
+                    "daily_min": {
+                        "variable": "injection",
+                        "operator": "greater",
+                        "enabled": True,
+                        "hours": [[1, 2, 3]],
+                    }
+                },
+                "stsConstraintsSeriesList": ["daily_min.csv.uuid.arrow"],
+            }
+        },
+    )
+
+    assert set(area.last_storage.constraints) == {"daily_min"}
+    assert area.last_storage.constraint_terms == {}
 
 
 @pytest.mark.parametrize(
