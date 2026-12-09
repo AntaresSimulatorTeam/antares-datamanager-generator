@@ -76,6 +76,20 @@ ALL_COST_CALLS = {
     "cost_variation_withdrawal",
 }
 
+DEFAULT_COST_VALUES = {
+    "cost_level": -0.000001,
+    "cost_injection": 0.0,
+    "cost_withdrawal": 0.0,
+    "cost_variation_injection": 0.0,
+    "cost_variation_withdrawal": 0.0,
+}
+
+
+def assert_default_costs(calls, names=ALL_COST_CALLS):
+    for name in names:
+        assert calls[name].shape == (8760, 1)
+        assert (calls[name].to_numpy() == DEFAULT_COST_VALUES[name]).all()
+
 
 @pytest.fixture
 def storage_for_test():
@@ -180,7 +194,11 @@ def test_generate_sts_clusters_matrices(tmp_path, monkeypatch, area):
     assert storage.calls["upper_curve"].equals(expected_df)
 
     # unknown prefix ignored
-    assert len(storage.calls) == 5
+    assert (
+        set(storage.calls)
+        == {"inflows", "lower_curve", "Pmax_injection", "Pmax_soutirage", "upper_curve"} | ALL_COST_CALLS
+    )
+    assert_default_costs(storage.calls)
 
 
 def test_generate_sts_clusters_does_not_replace_provided_matrix_with_defaults(tmp_path, monkeypatch, area):
@@ -196,8 +214,9 @@ def test_generate_sts_clusters_does_not_replace_provided_matrix_with_defaults(tm
         {"cluster1": {"properties": {}, "series": ["Pmax_injection.xlsx.uuid.arrow"]}},
     )
 
-    assert set(area.last_storage.calls) == {"Pmax_injection"}
+    assert set(area.last_storage.calls) == {"Pmax_injection"} | ALL_COST_CALLS
     assert area.last_storage.calls["Pmax_injection"].equals(matrix[["TS"]])
+    assert_default_costs(area.last_storage.calls)
 
 
 def test_generate_sts_clusters_supports_nested_series_payload(tmp_path, monkeypatch, area):
@@ -420,9 +439,18 @@ def test_generate_sts_clusters_accepts_individual_cost_series(tmp_path, monkeypa
     calls = area.last_storage.calls
     assert expected <= set(calls)
     assert set(calls) == ALL_COST_CALLS
-    # Matrices not provided by the file are filled with defaults.
-    for key in ALL_COST_CALLS - expected:
-        assert calls[key].shape == (8760, 1)
+    assert_default_costs(calls, ALL_COST_CALLS - expected)
+    df = pd.DataFrame(columns)
+    if prefix == "level_cost":
+        assert calls["cost_level"].equals(df[["TS"]])
+    else:
+        injection, withdrawal = (
+            ("cost_injection", "cost_withdrawal")
+            if prefix == "cost"
+            else ("cost_variation_injection", "cost_variation_withdrawal")
+        )
+        assert calls[injection].equals(df[["stockage"]])
+        assert calls[withdrawal].equals(df[["destockage"]])
 
 
 def test_generate_sts_clusters_fills_default_costs_when_other_cluster_has_costs(tmp_path, monkeypatch):
@@ -474,18 +502,60 @@ def test_generate_sts_clusters_fills_default_costs_when_other_cluster_has_costs(
     assert (calls["cost_level"].to_numpy() == -0.000001).all()
 
 
-def test_generate_sts_clusters_empty_cost_file_gets_default_matrix(tmp_path, monkeypatch, area):
+def test_generate_sts_clusters_defaults_costs_for_each_cluster_with_other_series(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "antares.datamanager.generator.generate_sts_clusters.settings",
         type("S", (), {"sts_ts_directory": tmp_path}),
     )
-    pd.DataFrame({"stockage": [], "destockage": []}).to_feather(tmp_path / "cost.xlsx.uuid.arrow")
+    storages = {}
 
-    generate_sts_clusters(area, {"cluster1": {"properties": {}, "series": ["cost.xlsx.uuid.arrow"]}})
+    class MultiArea:
+        def create_st_storage(self, name, properties):
+            storages[name] = StorageForTest()
+            return storages[name]
+
+    matrix = pd.DataFrame({"date": [0, 1], "TS": [2.0, 3.0]})
+    filename = "inflows.xlsx.uuid.arrow"
+    matrix.to_feather(tmp_path / filename)
+    used_files = set()
+
+    generate_sts_clusters(
+        MultiArea(),
+        {
+            "with_series": {"properties": {}, "series": [filename]},
+            "without_series": {"properties": {}, "series": []},
+        },
+        used_files,
+    )
+
+    assert set(storages["with_series"].calls) == {"inflows"} | ALL_COST_CALLS
+    assert storages["with_series"].calls["inflows"].equals(matrix[["TS"]])
+    for storage in storages.values():
+        assert_default_costs(storage.calls)
+    assert used_files == {(tmp_path / filename).resolve()}
+
+
+@pytest.mark.parametrize(
+    "prefix, columns",
+    [
+        ("cost", {"stockage": [], "destockage": []}),
+        ("variation_cost", {"stockage": [], "destockage": []}),
+        ("level_cost", {"date": [], "TS": []}),
+    ],
+)
+def test_generate_sts_clusters_empty_cost_file_gets_default_matrix(tmp_path, monkeypatch, area, prefix, columns):
+    monkeypatch.setattr(
+        "antares.datamanager.generator.generate_sts_clusters.settings",
+        type("S", (), {"sts_ts_directory": tmp_path}),
+    )
+    filename = f"{prefix}.xlsx.uuid.arrow"
+    pd.DataFrame(columns).to_feather(tmp_path / filename)
+
+    generate_sts_clusters(area, {"cluster1": {"properties": {}, "series": [filename]}})
 
     calls = area.last_storage.calls
-    assert calls["cost_injection"].shape == (8760, 1)
-    assert (calls["cost_injection"].to_numpy() == 0.0).all()
+    assert set(calls) == ALL_COST_CALLS
+    assert_default_costs(calls)
 
 
 def test_generate_sts_clusters_skips_empty_file_but_sets_others(tmp_path, monkeypatch, area):
@@ -503,7 +573,8 @@ def test_generate_sts_clusters_skips_empty_file_but_sets_others(tmp_path, monkey
         used_files,
     )
 
-    assert set(area.last_storage.calls) == {"inflows"}
+    assert set(area.last_storage.calls) == {"inflows"} | ALL_COST_CALLS
+    assert_default_costs(area.last_storage.calls)
     assert (tmp_path / "upper_curve.xlsx.b.arrow").resolve() in used_files
 
 

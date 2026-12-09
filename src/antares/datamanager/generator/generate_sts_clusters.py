@@ -231,10 +231,6 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
 
     # Short-term storage clusters
     series_by_cluster = {name: _extract_sts_series(values, name) for name, values in sts.items()}
-    # AntaresWeb rejects clusters lacking cost matrices when other clusters of the area define them.
-    area_has_costs = any(
-        filename.split(".")[0] in _COST_PREFIXES for series in series_by_cluster.values() for filename in series
-    )
     for cluster_name, values in sts.items():
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "generate_sts_clusters"})
@@ -302,17 +298,15 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
             storage.set_upper_rule_curve(ones)
             storage.set_storage_inflows(zeros)
 
-        if area_has_costs or not sts_series:
-            zeros = pd.DataFrame(np.zeros((8760, 1)))
-            default_level = pd.DataFrame(np.full((8760, 1), _DEFAULT_LEVEL_COST))
-            if "level_cost" not in provided_costs:
-                storage.set_cost_level(default_level)
-            if "cost" not in provided_costs:
-                storage.set_cost_injection(zeros)
-                storage.set_cost_withdrawal(zeros)
-            if "variation_cost" not in provided_costs:
-                storage.set_cost_variation_injection(zeros)
-                storage.set_cost_variation_withdrawal(zeros)
+        zeros = pd.DataFrame(np.zeros((8760, 1)))
+        if "level_cost" not in provided_costs:
+            storage.set_cost_level(pd.DataFrame(np.full((8760, 1), _DEFAULT_LEVEL_COST)))
+        if "cost" not in provided_costs:
+            storage.set_cost_injection(zeros)
+            storage.set_cost_withdrawal(zeros)
+        if "variation_cost" not in provided_costs:
+            storage.set_cost_variation_injection(zeros)
+            storage.set_cost_variation_withdrawal(zeros)
 
         _create_sts_additional_constraints(storage, values, base_dir, cluster_name, used_files=used_files)
 
