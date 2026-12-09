@@ -293,7 +293,16 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
             if prefix in _COST_PREFIXES:
                 provided_costs.add(prefix)
 
-        if area_has_costs:
+        if not sts_series:
+            ones = pd.DataFrame(np.ones((8760, 1)))
+            zeros = pd.DataFrame(np.zeros((8760, 1)))
+            storage.set_pmax_injection(ones)
+            storage.set_pmax_withdrawal(ones)
+            storage.set_lower_rule_curve(zeros)
+            storage.set_upper_rule_curve(ones)
+            storage.set_storage_inflows(zeros)
+
+        if area_has_costs or not sts_series:
             zeros = pd.DataFrame(np.zeros((8760, 1)))
             default_level = pd.DataFrame(np.full((8760, 1), _DEFAULT_LEVEL_COST))
             if "level_cost" not in provided_costs:

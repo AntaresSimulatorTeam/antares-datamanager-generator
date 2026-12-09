@@ -121,6 +121,29 @@ def test_generate_sts_clusters_basic(area):
     assert props.reservoir_capacity == 100
 
 
+def test_generate_sts_clusters_empty_series_gets_default_matrices(area):
+    generate_sts_clusters(area, {"cluster1": {"properties": {}, "series": []}})
+
+    calls = area.last_storage.calls
+    expected_values = {
+        "Pmax_injection": 1.0,
+        "Pmax_soutirage": 1.0,
+        "lower_curve": 0.0,
+        "upper_curve": 1.0,
+        "inflows": 0.0,
+        "cost_level": -0.000001,
+        "cost_injection": 0.0,
+        "cost_withdrawal": 0.0,
+        "cost_variation_injection": 0.0,
+        "cost_variation_withdrawal": 0.0,
+    }
+
+    assert set(calls) == set(expected_values)
+    for matrix_name, value in expected_values.items():
+        assert calls[matrix_name].shape == (8760, 1)
+        assert (calls[matrix_name].to_numpy() == value).all()
+
+
 def test_generate_sts_clusters_matrices(tmp_path, monkeypatch, area):
     monkeypatch.setattr(
         "antares.datamanager.generator.generate_sts_clusters.settings",
@@ -158,6 +181,23 @@ def test_generate_sts_clusters_matrices(tmp_path, monkeypatch, area):
 
     # unknown prefix ignored
     assert len(storage.calls) == 5
+
+
+def test_generate_sts_clusters_does_not_replace_provided_matrix_with_defaults(tmp_path, monkeypatch, area):
+    monkeypatch.setattr(
+        "antares.datamanager.generator.generate_sts_clusters.settings",
+        type("S", (), {"sts_ts_directory": tmp_path}),
+    )
+    matrix = pd.DataFrame({"date": [0, 1], "TS": [22.0, 23.0]})
+    matrix.to_feather(tmp_path / "Pmax_injection.xlsx.uuid.arrow")
+
+    generate_sts_clusters(
+        area,
+        {"cluster1": {"properties": {}, "series": ["Pmax_injection.xlsx.uuid.arrow"]}},
+    )
+
+    assert set(area.last_storage.calls) == {"Pmax_injection"}
+    assert area.last_storage.calls["Pmax_injection"].equals(matrix[["TS"]])
 
 
 def test_generate_sts_clusters_supports_nested_series_payload(tmp_path, monkeypatch, area):
@@ -416,6 +456,11 @@ def test_generate_sts_clusters_fills_default_costs_when_other_cluster_has_costs(
     assert storages["with_costs"].calls["cost_injection"].iloc[0, 0] == 1.0
     calls = storages["without_costs"].calls
     assert set(calls) == {
+        "Pmax_injection",
+        "Pmax_soutirage",
+        "lower_curve",
+        "upper_curve",
+        "inflows",
         "cost_level",
         "cost_injection",
         "cost_withdrawal",
