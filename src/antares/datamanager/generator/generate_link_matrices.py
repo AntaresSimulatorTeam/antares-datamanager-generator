@@ -42,8 +42,18 @@ def _generate_hvdc_ts(link_data_lower: dict[str, Any], mode: str, seed_tsgen_lin
     hvdc_mw = _get_hvdc_capacity(link_data_lower, mode)
     if hvdc_mw is None:
         hvdc_mw = 0.0
-    hvdc_nb = np.minimum(link_data_lower.get("hvdcnbdirect", 1), link_data_lower.get("hvdcnbindirect", 1))
-    hvdc_fo_rate = np.maximum(link_data_lower.get("hvdcforatedirect", 0), link_data_lower.get("hvdcforateindirect", 0))
+    # keys may be present with a None value, so .get defaults are not enough
+    nb_direct = link_data_lower.get("hvdcnbdirect", 1) or 0
+    nb_indirect = link_data_lower.get("hvdcnbindirect", 1) or 0
+    hvdc_nb = min(nb_direct, nb_indirect)
+    hvdc_fo_rate = max(
+        link_data_lower.get("hvdcforatedirect") or 0,
+        link_data_lower.get("hvdcforateindirect") or 0,
+    )
+
+    if hvdc_nb <= 0:
+        # no HVDC unit: the generator rejects a null nominal capacity, so return zero capacity directly
+        return pd.DataFrame(np.zeros((8760, settings.number_of_timeseries), dtype=float))
 
     # outage generation parameters
     # fo_rate, po_rate, fo_duration, po_duration, npo_min, npo_max are indexed by day of year (365)
