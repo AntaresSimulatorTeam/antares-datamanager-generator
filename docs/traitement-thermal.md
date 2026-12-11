@@ -6,7 +6,7 @@ Les détails ci-dessous reflètent le code actuel, notamment les cas où le gén
 
 ## Où se trouvent les données dans le JSON ?
 
-Le générateur lit le fichier `<study_id>.json` dans le répertoire configuré par `PEGASE_STUDY_JSON_OUTPUT_DIRECTORY`. Dans les données d'étude, les thermals sont portés par aire sous `areas.<nom_de_l'aire>.thermals`. Chaque entrée de `thermals` est une grappe, avec des sections `properties`, `data` et `modulation` :
+Le générateur lit le fichier `<study_id>.json` dans le répertoire configuré par `PEGASE_STUDY_JSON_OUTPUT_DIRECTORY`. Dans les données d'étude, les thermals sont portés par aire sous `areas.<nom_de_l'aire>.thermals`. Chaque entrée de `thermals` représente une grappe ; le générateur lit ses sections `properties`, `data` et `modulation` avec des valeurs par défaut si elles sont absentes :
 
 ```json
 {
@@ -44,11 +44,10 @@ L'exemple montre la forme attendue par le générateur thermal ; il ne constitue
 
 Pour chaque aire, l'orchestrateur récupère son dictionnaire `thermals`. S'il n'est pas vide, il appelle `generate_thermal_clusters`. Pour chaque grappe, le générateur :
 
-1. construit les propriétés avec `ThermalClusterProperties(**properties)` ;
-2. repère les fichiers CM/MR et calcule la puissance minimale stable finale ;
-3. construit la matrice de modulation CM/MR ;
-4. transforme `data` en matrice prépro journalière ;
-5. crée la grappe dans l'aire, met à jour `min_stable_power`, puis affecte les matrices prépro et modulation.
+1. construit la matrice de modulation CM/MR à partir de `modulation` ;
+2. construit les propriétés avec `ThermalClusterProperties(**properties)` et calcule la puissance minimale stable finale ;
+3. transforme `data` en matrice prépro journalière ;
+4. crée la grappe dans l'aire, met à jour `min_stable_power`, puis affecte les matrices prépro et modulation.
 
 Le premier mois de l'année simulée est fourni par les paramètres généraux de l'étude. Il sert à aligner l'expansion des données mensuelles et le calendrier saisonnier.
 
