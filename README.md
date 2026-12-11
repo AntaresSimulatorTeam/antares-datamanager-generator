@@ -106,6 +106,10 @@ See [APP_INFO_ENDPOINT.md](APP_INFO_ENDPOINT.md) for detailed documentation.
 - Loading of area load data from feather files
 - Integration with Antares API for study creation
 - 
+## Documentation
+
+- [Traitement des données thermiques (français)](docs/traitement-thermal.md)
+
 ## Development
 
 ### Linting and Formatting
