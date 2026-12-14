@@ -551,7 +551,7 @@ def _process_single_asservi_link(
         return None
 
     try:
-        link_time_series = generate_profile_hydro(
+        link_time_series_direct = generate_profile_hydro(
             res_clusters=res_clusters,
             area_link=area_link,
             parameters=parameters,
@@ -565,18 +565,23 @@ def _process_single_asservi_link(
         )
         return None
 
-    if not isinstance(link_time_series, pd.DataFrame):
-        link_time_series = pd.DataFrame(link_time_series)
+    if not isinstance(link_time_series_direct, pd.DataFrame):
+        link_time_series_direct = pd.DataFrame(link_time_series_direct)
 
     link = study.create_link(area_from=area_name, area_to=virtual_area, properties=LinkProperties(hurdles_cost=True))
-    link.set_capacity_direct(link_time_series)
+    link.set_capacity_direct(link_time_series_direct)
+    # Asservi P2G links set to 0 in indirect.
+    time_series_indirect = pd.DataFrame(
+        0.0, index=link_time_series_direct.index, columns=link_time_series_direct.columns
+    )
+    link.set_capacity_indirect(time_series_indirect)
     df_link = _generate_link_series()
     link.set_parameters(df_link)
     link_name = f"{area_name}-{virtual_area}"
     extra = get_theme_for_logging() or {}
     extra.update({"methodName": "_process_single_asservi_link"})
     logger.info(f"Created P2G link {link_name}", extra=extra)
-    return link_time_series
+    return link_time_series_direct
 
 
 @track_theme(ExecutionContext.P2G_CAPACITY_COST)
