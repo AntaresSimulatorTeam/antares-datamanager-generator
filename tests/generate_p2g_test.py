@@ -658,6 +658,58 @@ def test_create_p2g_asservi_links_success():
     assert total_profile.shape == (EXPECTED_HOURS, 1)
 
 
+@patch("antares.datamanager.generator.generate_p2g.generate_profile_hydro")
+def test_create_p2g_asservi_links_sets_zero_indirect_capacity_for_each_profile(mock_generate_profile):
+    study = MagicMock(spec=Study)
+    links = [MagicMock(), MagicMock()]
+    study.create_link.side_effect = links
+    area = MagicMock()
+    area.get_renewables.return_value = {"solar_pv": MagicMock()}
+    study.get_areas.return_value = {"fr": area, "be": area}
+    profiles = [
+        pd.DataFrame({"first": [1.0, 2.0], "second": [3.0, 4.0]}, index=[10, 20]),
+        pd.DataFrame({"first": [5.0, 6.0], "second": [7.0, 8.0]}, index=[10, 20]),
+    ]
+    mock_generate_profile.side_effect = profiles
+
+    total_profile = create_p2g_asservi_links(
+        study, f"{AREA_PREFIX}asservi", {"links": {"FR": {"capacity": 1}, "BE": {"capacity": 2}}}
+    )
+
+    for link, profile in zip(links, profiles):
+        link.set_capacity_direct.assert_called_once()
+        pd.testing.assert_frame_equal(link.set_capacity_direct.call_args.args[0], profile)
+        link.set_capacity_indirect.assert_called_once()
+        indirect = link.set_capacity_indirect.call_args.args[0]
+        pd.testing.assert_frame_equal(indirect, pd.DataFrame(0.0, index=profile.index, columns=profile.columns))
+    pd.testing.assert_frame_equal(total_profile, profiles[0] + profiles[1])
+
+
+@patch("antares.datamanager.generator.generate_p2g.generate_profile_hydro")
+def test_create_p2g_asservi_links_persists_zero_indirect_capacity(mock_generate_profile, tmp_path):
+    real_study = create_study_local("p2g-asservi", "9.2", tmp_path)
+    real_study.create_area(area_name="FR")
+    real_study.create_area(area_name="z_P2G_asservi")
+    study = MagicMock(spec=Study)
+    study.create_link.side_effect = real_study.create_link
+    area = MagicMock()
+    area.get_renewables.return_value = {"solar_pv": MagicMock()}
+    study.get_areas.return_value = {"fr": area}
+    profile = pd.DataFrame({"first": np.full(EXPECTED_HOURS, 10.0), "second": np.full(EXPECTED_HOURS, 20.0)})
+    mock_generate_profile.return_value = profile
+
+    total_profile = create_p2g_asservi_links(study, f"{AREA_PREFIX}asservi", {"links": {"FR": {"capacity": 20}}})
+
+    pd.testing.assert_frame_equal(total_profile, profile)
+    reloaded = read_study_local(tmp_path / "p2g-asservi")
+    link = next(iter(reloaded.get_links().values()))
+    direct = link.get_capacity_direct()
+    indirect = link.get_capacity_indirect()
+    assert direct.shape == indirect.shape == profile.shape
+    np.testing.assert_array_equal(direct.to_numpy(), profile.to_numpy())
+    np.testing.assert_array_equal(indirect.to_numpy(), np.zeros(profile.shape))
+
+
 def test_create_p2g_asservi_links_case_insensitive_areas():
     study = MagicMock(spec=Study)
     mock_link = MagicMock()
