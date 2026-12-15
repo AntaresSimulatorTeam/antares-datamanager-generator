@@ -164,8 +164,10 @@ def test_generate_sts_clusters_matrices(tmp_path, monkeypatch, area):
         type("S", (), {"sts_ts_directory": tmp_path}),
     )
 
-    # Simulate realistic data with 8760 rows and 2 columns
-    df = pd.DataFrame({"time": range(8760), "TS1": [float(i) for i in range(8760)]})
+    # Simulate realistic data with 8760 rows and 2 columns (N for inflows)
+    df = pd.DataFrame(
+        {"time": range(8760), "TS1": [float(i) for i in range(8760)], "TS2": [float(-i) for i in range(8760)]}
+    )
 
     filenames = [
         "inflows.xlsx.uuid1.arrow",
@@ -186,8 +188,8 @@ def test_generate_sts_clusters_matrices(tmp_path, monkeypatch, area):
     storage = area.last_storage
     expected_df = df.iloc[:, [1]]
 
-    assert storage.calls["inflows"].shape == (8760, 1)
-    assert storage.calls["inflows"].equals(expected_df)
+    assert storage.calls["inflows"].shape == (8760, 2)
+    assert storage.calls["inflows"].equals(df.iloc[:, 1:])
     assert storage.calls["lower_curve"].equals(expected_df)
     assert storage.calls["Pmax_injection"].equals(expected_df)
     assert storage.calls["Pmax_soutirage"].equals(expected_df)

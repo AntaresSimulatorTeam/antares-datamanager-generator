@@ -74,9 +74,9 @@ def _extract_sts_series(values: Dict[str, Any], cluster_name: str) -> list[str]:
     return raw_series
 
 
-def _extract_matrix(df: pd.DataFrame) -> pd.DataFrame:
+def _extract_matrix(df: pd.DataFrame, all_columns: bool = False) -> pd.DataFrame:
     if df.shape[1] > 1:
-        return df.iloc[:, [1]]
+        return df.iloc[:, 1:] if all_columns else df.iloc[:, [1]]
     return df.iloc[:, [0]]
 
 
@@ -157,16 +157,7 @@ def _extract_constraint_name_from_series_file(filename: str) -> str | None:
     return basename[:marker_index].lower()
 
 
-def _create_sts_additional_constraints(
-    storage: Any, values: Dict[str, Any], base_dir: Path, cluster_name: str, used_files: Optional[Set[Path]] = None
-) -> None:
-    raw_constraints = values.get("constraintParameters")
-    if raw_constraints is None:
-        return
-    if not isinstance(raw_constraints, dict):
-        raise ValueError(f"Invalid constraintParameters for cluster '{cluster_name}': expected object")
-
-    raw_series_list = values.get("stsConstraintsSeriesList", [])
+def _index_rhs_series_by_constraint(raw_series_list: Any, cluster_name: str) -> dict[str, str]:
     if not isinstance(raw_series_list, list):
         raise ValueError(f"Invalid stsConstraintsSeriesList for cluster '{cluster_name}': expected list")
 
@@ -184,23 +175,43 @@ def _create_sts_additional_constraints(
         if constraint_name in series_by_constraint_name:
             raise ValueError(f"Duplicate RHS series for STS constraint '{constraint_name}' in cluster '{cluster_name}'")
         series_by_constraint_name[constraint_name] = filename
+    return series_by_constraint_name
+
+
+def _build_sts_constraint(
+    constraint_name: Any, constraint_data: Any, cluster_name: str
+) -> STStorageAdditionalConstraint:
+    if not isinstance(constraint_name, str) or not constraint_name.strip():
+        raise ValueError(f"Invalid STS constraint name for cluster '{cluster_name}': {constraint_name!r}")
+    if not isinstance(constraint_data, dict):
+        raise ValueError(
+            f"Invalid STS constraint payload for '{constraint_name}' in cluster '{cluster_name}': expected object"
+        )
+
+    return STStorageAdditionalConstraint(
+        name=constraint_name,
+        variable=_parse_variable(constraint_data.get("variable"), cluster_name, constraint_name),
+        operator=_parse_operator(constraint_data.get("operator"), cluster_name, constraint_name),
+        occurrences=_parse_occurrences(constraint_data.get("hours"), cluster_name, constraint_name),
+        enabled=_parse_enabled(constraint_data.get("enabled", True), cluster_name, constraint_name),
+    )
+
+
+def _create_sts_additional_constraints(
+    storage: Any, values: Dict[str, Any], base_dir: Path, cluster_name: str, used_files: Optional[Set[Path]] = None
+) -> None:
+    raw_constraints = values.get("constraintParameters")
+    if raw_constraints is None:
+        return
+    if not isinstance(raw_constraints, dict):
+        raise ValueError(f"Invalid constraintParameters for cluster '{cluster_name}': expected object")
+
+    series_by_constraint_name = _index_rhs_series_by_constraint(
+        values.get("stsConstraintsSeriesList", []), cluster_name
+    )
 
     for constraint_name, constraint_data in raw_constraints.items():
-        if not isinstance(constraint_name, str) or not constraint_name.strip():
-            raise ValueError(f"Invalid STS constraint name for cluster '{cluster_name}': {constraint_name!r}")
-        if not isinstance(constraint_data, dict):
-            raise ValueError(
-                f"Invalid STS constraint payload for '{constraint_name}' in cluster '{cluster_name}': expected object"
-            )
-
-        constraint = STStorageAdditionalConstraint(
-            name=constraint_name,
-            variable=_parse_variable(constraint_data.get("variable"), cluster_name, constraint_name),
-            operator=_parse_operator(constraint_data.get("operator"), cluster_name, constraint_name),
-            occurrences=_parse_occurrences(constraint_data.get("hours"), cluster_name, constraint_name),
-            enabled=_parse_enabled(constraint_data.get("enabled", True), cluster_name, constraint_name),
-        )
-        storage.create_constraints([constraint])
+        storage.create_constraints([_build_sts_constraint(constraint_name, constraint_data, cluster_name)])
 
         rhs_filename = series_by_constraint_name.get(constraint_name.lower())
         if rhs_filename is None:
@@ -222,6 +233,59 @@ def _create_sts_additional_constraints(
         storage.set_constraint_term(constraint_name, _extract_matrix(rhs_df))
 
 
+def _set_cost_matrices(df: pd.DataFrame, cost_setters: tuple[Any, Any], filename: str, cluster_name: str) -> None:
+    missing_columns = [column for column in ("stockage", "destockage") if column not in df.columns]
+    if missing_columns:
+        raise ValueError(
+            f"STS matrix file '{filename}' for cluster '{cluster_name}' is missing required columns: "
+            f"{', '.join(missing_columns)}"
+        )
+    cost_setters[0](df[["stockage"]])
+    cost_setters[1](df[["destockage"]])
+
+
+def _apply_sts_series(
+    sts_series: list[str],
+    matrix_setter_map: dict[str, tuple[Any, bool]],
+    cost_setter_map: dict[str, tuple[Any, Any]],
+    base_dir: Path,
+    cluster_name: str,
+    used_files: Optional[Set[Path]],
+) -> Set[str]:
+    """Sets every matrix of the series list.
+
+    Returns:
+        The cost files found in the series ("cost", "variation_cost", "level_cost"),
+    """
+    provided_costs: Set[str] = set()
+    for filename in sts_series:
+        prefix = filename.split(".")[0]
+        matrix_setter = matrix_setter_map.get(prefix)
+        cost_setters = cost_setter_map.get(prefix)
+        if matrix_setter is None and cost_setters is None:
+            continue
+
+        file_path = _resolve_sts_file_path(base_dir, filename, cluster_name, "matrix")
+        if used_files is not None:
+            used_files.add(file_path)
+
+        df = pd.read_feather(file_path)
+        if df.empty:
+            logger.warning(
+                f"STS matrix file '{filename}' for cluster '{cluster_name}' is empty, skipping",
+                extra={"methodName": "generate_sts_clusters"},
+            )
+            continue
+        if cost_setters is not None:
+            _set_cost_matrices(df, cost_setters, filename, cluster_name)
+        elif matrix_setter is not None:
+            setter, all_columns = matrix_setter
+            setter(_extract_matrix(df, all_columns=all_columns))
+        if prefix in _COST_PREFIXES:
+            provided_costs.add(prefix)
+    return provided_costs
+
+
 @track_theme(ExecutionContext.STS)
 def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optional[Set[Path]] = None) -> None:
     start_time = time.time()
@@ -241,13 +305,14 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
         sts_series = series_by_cluster[cluster_name]
 
         storage = area_obj.create_st_storage(cluster_name, st_storage_properties)
+        # (setter, all_columns): all_columns keeps all TS columns if true and only 1 if false.
         matrix_setter_map = {
-            "inflows": storage.set_storage_inflows,
-            "lower_curve": storage.set_lower_rule_curve,
-            "Pmax_injection": storage.set_pmax_injection,
-            "Pmax_soutirage": storage.set_pmax_withdrawal,
-            "upper_curve": storage.set_upper_rule_curve,
-            "level_cost": storage.set_cost_level,
+            "inflows": (storage.set_storage_inflows, True),
+            "lower_curve": (storage.set_lower_rule_curve, False),
+            "Pmax_injection": (storage.set_pmax_injection, False),
+            "Pmax_soutirage": (storage.set_pmax_withdrawal, False),
+            "upper_curve": (storage.set_upper_rule_curve, False),
+            "level_cost": (storage.set_cost_level, False),
         }
         cost_setter_map = {
             "cost": (storage.set_cost_injection, storage.set_cost_withdrawal),
@@ -255,39 +320,9 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
         }
 
         base_dir = settings.sts_ts_directory
-        provided_costs: Set[str] = set()
-
-        for filename in sts_series:
-            prefix = filename.split(".")[0]
-            setter = matrix_setter_map.get(prefix)
-            cost_setters = cost_setter_map.get(prefix)
-            if setter is None and cost_setters is None:
-                continue
-
-            file_path = _resolve_sts_file_path(base_dir, filename, cluster_name, "matrix")
-            if used_files is not None:
-                used_files.add(file_path)
-
-            df = pd.read_feather(file_path)
-            if df.empty:
-                logger.warning(
-                    f"STS matrix file '{filename}' for cluster '{cluster_name}' is empty, skipping",
-                    extra={"methodName": "generate_sts_clusters"},
-                )
-                continue
-            if cost_setters is not None:
-                missing_columns = [column for column in ("stockage", "destockage") if column not in df.columns]
-                if missing_columns:
-                    raise ValueError(
-                        f"STS matrix file '{filename}' for cluster '{cluster_name}' is missing required columns: "
-                        f"{', '.join(missing_columns)}"
-                    )
-                cost_setters[0](df[["stockage"]])
-                cost_setters[1](df[["destockage"]])
-            elif setter is not None:
-                setter(_extract_matrix(df))
-            if prefix in _COST_PREFIXES:
-                provided_costs.add(prefix)
+        provided_costs = _apply_sts_series(
+            sts_series, matrix_setter_map, cost_setter_map, base_dir, cluster_name, used_files
+        )
 
         if not sts_series:
             ones = pd.DataFrame(np.ones((8760, 1)))
