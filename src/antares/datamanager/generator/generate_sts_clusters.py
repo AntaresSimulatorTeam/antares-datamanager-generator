@@ -74,9 +74,9 @@ def _extract_sts_series(values: Dict[str, Any], cluster_name: str) -> list[str]:
     return raw_series
 
 
-def _extract_matrix(df: pd.DataFrame) -> pd.DataFrame:
+def _extract_matrix(df: pd.DataFrame, all_columns: bool = False) -> pd.DataFrame:
     if df.shape[1] > 1:
-        return df.iloc[:, [1]]
+        return df.iloc[:, 1:] if all_columns else df.iloc[:, [1]]
     return df.iloc[:, [0]]
 
 
@@ -241,13 +241,14 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
         sts_series = series_by_cluster[cluster_name]
 
         storage = area_obj.create_st_storage(cluster_name, st_storage_properties)
+        # (setter, all_columns): all_columns keeps all TS columns if true and only 1 if false.
         matrix_setter_map = {
-            "inflows": storage.set_storage_inflows,
-            "lower_curve": storage.set_lower_rule_curve,
-            "Pmax_injection": storage.set_pmax_injection,
-            "Pmax_soutirage": storage.set_pmax_withdrawal,
-            "upper_curve": storage.set_upper_rule_curve,
-            "level_cost": storage.set_cost_level,
+            "inflows": (storage.set_storage_inflows, True),
+            "lower_curve": (storage.set_lower_rule_curve, False),
+            "Pmax_injection": (storage.set_pmax_injection, False),
+            "Pmax_soutirage": (storage.set_pmax_withdrawal, False),
+            "upper_curve": (storage.set_upper_rule_curve, False),
+            "level_cost": (storage.set_cost_level, False),
         }
         cost_setter_map = {
             "cost": (storage.set_cost_injection, storage.set_cost_withdrawal),
@@ -259,9 +260,9 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
 
         for filename in sts_series:
             prefix = filename.split(".")[0]
-            setter = matrix_setter_map.get(prefix)
+            matrix_setter = matrix_setter_map.get(prefix)
             cost_setters = cost_setter_map.get(prefix)
-            if setter is None and cost_setters is None:
+            if matrix_setter is None and cost_setters is None:
                 continue
 
             file_path = _resolve_sts_file_path(base_dir, filename, cluster_name, "matrix")
@@ -284,8 +285,9 @@ def generate_sts_clusters(area_obj: Area, sts: Dict[str, Any], used_files: Optio
                     )
                 cost_setters[0](df[["stockage"]])
                 cost_setters[1](df[["destockage"]])
-            elif setter is not None:
-                setter(_extract_matrix(df))
+            elif matrix_setter is not None:
+                setter, all_columns = matrix_setter
+                setter(_extract_matrix(df, all_columns=all_columns))
             if prefix in _COST_PREFIXES:
                 provided_costs.add(prefix)
 
