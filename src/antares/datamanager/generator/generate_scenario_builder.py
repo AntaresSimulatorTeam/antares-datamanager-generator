@@ -12,8 +12,9 @@
 
 import time
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Set
 
 if TYPE_CHECKING:
@@ -21,7 +22,10 @@ if TYPE_CHECKING:
 
 import pandas as pd
 
+from polars.exceptions import PolarsError
+
 from antares.craft import BuildingMode, GeneralParametersUpdate, StudySettingsUpdate
+from antares.craft.exceptions.exceptions import LinkDownloadError
 from antares.craft.model.study import Study
 from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
@@ -781,7 +785,25 @@ def _generate_nuclear_fr_thermal_clusters_scenario(sb: "ScenarioBuilder", study:
     _generate_nuclear_thermal_clusters_scenario(sb, study, study_data, area_name="fr")
 
 
-def _normalize_link_id(link_str: str) -> tuple[str, str, str]:
+@dataclass(frozen=True)
+class _NormalizedLink:
+    """A link id in the 'area_from / area_to' form (areas sorted alphabetically) and its two areas."""
+
+    link_id: str
+    area_from: str
+    area_to: str
+
+
+_LINK_WILDCARD = "*"
+
+
+def _log_extra(method_name: str) -> dict[str, str]:
+    extra = get_theme_for_logging() or {}
+    extra.update({"methodName": method_name})
+    return extra
+
+
+def _normalize_link_id(link_str: str) -> _NormalizedLink:
     """
     Returns (normalized_link_id, area_from_id, area_to_id).
     Normalized link ID is in the format 'area_from / area_to' (areas sorted alphabetically).
@@ -792,97 +814,153 @@ def _normalize_link_id(link_str: str) -> tuple[str, str, str]:
         area_1 = transform_name_to_id(parts[0])
         area_2 = transform_name_to_id(parts[1])
         area_from, area_to = sorted([area_1, area_2])
-        return f"{area_from} / {area_to}", area_from, area_to
+        return _NormalizedLink(f"{area_from} / {area_to}", area_from, area_to)
     clean_id = transform_name_to_id(clean_str)
-    return clean_id, clean_id, clean_id
+    return _NormalizedLink(clean_id, clean_id, clean_id)
+
+
+def _resolve_configured_links(links_data: list[str], study_links: Mapping[str, Any]) -> list[_NormalizedLink]:
+    """
+    Turn the scenario builder [Links] entries into the links they contain.
+
+    - A normal entry ('at/be') targets that link.
+    - A wildcard entry ('*/area' or 'area/*') will unfold to every
+    study link connected to 'area'.
+
+    Args:
+        links_data: entries of the [Links] section of the scenario builder file.
+        study_links: links created in the study, keyed by name.
+
+    Returns:
+        The targeted links, in config order, no duplicates.
+    """
+    study_link_list = [_normalize_link_id(str(name)) for name in study_links]
+    resolved: dict[str, _NormalizedLink] = {}
+    for entry in links_data:
+        parts = [p.strip() for p in entry.split("/", 1)]
+        if _LINK_WILDCARD not in parts:
+            link = _normalize_link_id(entry)
+            resolved.setdefault(link.link_id, link)
+            continue
+        target_area = transform_name_to_id(parts[0] if parts[-1] == _LINK_WILDCARD else parts[-1])
+        matches = [link for link in study_link_list if target_area in (link.area_from, link.area_to)]
+        if not matches:
+            logger.warning(
+                f"Scenario builder [Links] entry '{entry}' is ignored: the study has no link connected to area "
+                f"'{target_area}'. Links to this area keep the default 'rand' scenario. "
+                f"Check the area name in the scenario builder file, and that the trajectory that creates these links "
+                f"(for example P2G for 'z_p2g_*' areas) is attached to the study.",
+                extra=_log_extra("_resolve_configured_links"),
+            )
+        for link in matches:
+            resolved.setdefault(link.link_id, link)
+    return list(resolved.values())
+
+
+def _find_study_link(study_links: Mapping[str, Any], link_id: str) -> Any | None:
+    """Return the study link object for this link id"""
+    link = study_links.get(link_id)
+    if link:
+        return link
+    for name, obj in study_links.items():
+        if _normalize_link_id(str(name)).link_id == link_id:
+            return obj
+    return None
+
+
+def _nb_columns(df: Any) -> int:
+    if df is not None and hasattr(df, "shape") and len(df.shape) > 1:
+        return int(df.shape[1])
+    return 0
+
+
+def _count_study_link_ts(link_obj: Any, link_id: str) -> int:
+    """Number of direct capacity time series of a link already created in the study, 0 if unknown."""
+    if link_obj is None or not hasattr(link_obj, "get_capacity_direct"):
+        return 0
+    try:
+        return _nb_columns(link_obj.get_capacity_direct())
+    except (LinkDownloadError, OSError, PolarsError) as e:
+        logger.debug(
+            f"Could not get capacity direct from study link {link_id}: {e}", extra=_log_extra("_count_study_link_ts")
+        )
+        return 0
+
+
+def _count_link_data_ts(study_data: StudyData, link: _NormalizedLink) -> int:
+    """Number of direct capacity time series generated from the study data of a link, 0 if unknown."""
+    link_data = next(
+        (
+            data
+            for name, data in (study_data.links or {}).items()
+            if _normalize_link_id(str(name)).link_id == link.link_id
+        ),
+        None,
+    )
+    if not isinstance(link_data, dict):
+        return 0
+    try:
+        df_cap = generate_link_capacity_df(
+            link_data,
+            "direct",
+            seed_tsgen_link=study_data.seed_tsgen_link,
+            link_name=f"{link.area_from}-{link.area_to}",
+        )
+    except (KeyError, ValueError, TypeError) as e:
+        logger.error(
+            f"Failed to generate link capacity for link {link.link_id}: {e}", extra=_log_extra("_count_link_data_ts")
+        )
+        return 0
+    return _nb_columns(df_cap)
+
+
+def _get_link_nb_ts(study_links: Mapping[str, Any], study_data: StudyData, link: _NormalizedLink) -> int:
+    """Number of capacity time series of a link: read from the study, else generated from the study data."""
+    # 1. Look up link object in study
+    link_obj = _find_study_link(study_links, link.link_id)
+    # Try to get capacity timeseries from study link object
+    nb_ts = _count_study_link_ts(link_obj, link.link_id)
+    # 2. If not found, look up in study_data.links and generate capacity DataFrame
+    if nb_ts == 0 and study_data.links:
+        nb_ts = _count_link_data_ts(study_data, link)
+    return nb_ts
+
+
+def _apply_link_modulo(sb: "ScenarioBuilder", link_id: str, nb_years: int, nb_ts: int) -> None:
+    scenario_series = _build_scenario_series(nb_years, nb_ts)
+    logger.info(
+        f"Applying link scenario series of length {len(scenario_series)} (nb_ts={nb_ts}) to link '{link_id}'.",
+        extra=_log_extra("_apply_link_modulo"),
+    )
+    sb.link.get_link(link_id).set_new_scenario(scenario_series)
 
 
 def _generate_scenarised_links_series(
     sb: "ScenarioBuilder", study: Study, study_data: StudyData, links_data: list[str]
 ) -> None:
     """
-    Generate scenario series for configured links based on their capacity timeseries.
+    Apply a modulo scenario to every link targeted by the scenario builder [Links] entries.
+
+    Args:
+        sb: scenario builder of the study.
+        study: the study being generated.
+        study_data: data of the study, used when a link has no capacity in the study.
+        links_data: entries of the [Links] section of the scenario builder file.
     """
     study_links = study.get_links() if hasattr(study, "get_links") else {}
+    if not isinstance(study_links, Mapping):
+        study_links = {}
+    nb_years = study.get_settings().general_parameters.nb_years
 
-    for link_name in links_data:
-        link_id, area_from, area_to = _normalize_link_id(link_name)
-
-        # 1. Look up link object in study
-        link_obj = None
-        if isinstance(study_links, (dict, MappingProxyType)):
-            link_obj = study_links.get(link_id)
-            if not link_obj:
-                for k, obj in study_links.items():
-                    if _normalize_link_id(str(k))[0] == link_id:
-                        link_obj = obj
-                        break
-
-        nb_ts = 0
-
-        # Try to get capacity timeseries from study link object
-        if link_obj is not None and hasattr(link_obj, "get_capacity_direct"):
-            try:
-                df = link_obj.get_capacity_direct()
-                if df is not None and hasattr(df, "shape") and len(df.shape) > 1 and df.shape[1] > 0:
-                    nb_ts = df.shape[1]
-            except Exception as e:
-                extra = get_theme_for_logging() or {}
-                extra.update({"methodName": "_generate_scenarised_links_series"})
-                logger.debug(
-                    f"Could not get capacity direct from study link {link_id}: {e}",
-                    extra=extra,
-                )
-
-        # 2. If not found, look up in study_data.links and generate capacity DataFrame
-        if nb_ts == 0 and study_data.links:
-            link_data = None
-            for k, v in study_data.links.items():
-                if _normalize_link_id(str(k))[0] == link_id:
-                    link_data = v
-                    break
-
-            if link_data is not None and isinstance(link_data, dict):
-                try:
-                    df_cap = generate_link_capacity_df(
-                        link_data,
-                        "direct",
-                        seed_tsgen_link=study_data.seed_tsgen_link,
-                        link_name=f"{area_from}-{area_to}",
-                    )
-                    if (
-                        df_cap is not None
-                        and hasattr(df_cap, "shape")
-                        and len(df_cap.shape) > 1
-                        and df_cap.shape[1] > 0
-                    ):
-                        nb_ts = df_cap.shape[1]
-                except Exception as e:
-                    extra = get_theme_for_logging() or {}
-                    extra.update({"methodName": "_generate_scenarised_links_series"})
-                    logger.error(
-                        f"Failed to generate link capacity for link {link_id}: {e}",
-                        extra=extra,
-                    )
-
+    for link in _resolve_configured_links(links_data, study_links):
+        nb_ts = _get_link_nb_ts(study_links, study_data, link)
         if nb_ts <= 1:
-            extra = get_theme_for_logging() or {}
-            extra.update({"methodName": "_generate_scenarised_links_series"})
             logger.info(
-                f"Link '{link_id}' has no multi-column timeseries. Skipping scenarisation.",
-                extra=extra,
+                f"Link '{link.link_id}' has no multi-column timeseries. Skipping scenarisation.",
+                extra=_log_extra("_generate_scenarised_links_series"),
             )
             continue
-
-        scenario_series = _build_scenario_series(study.get_settings().general_parameters.nb_years, nb_ts)
-
-        extra = get_theme_for_logging() or {}
-        extra.update({"methodName": "_generate_scenarised_link_scenario"})
-        logger.info(
-            f"Applying link scenario series of length {len(scenario_series)} (nb_ts={nb_ts}) to link '{link_id}'.",
-            extra=extra,
-        )
-        sb.link.get_link(link_id).set_new_scenario(scenario_series)
+        _apply_link_modulo(sb, link.link_id, nb_years, nb_ts)
 
 
 def _match_sts_cluster_group(

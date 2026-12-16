@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
 from antares.craft import BuildingMode, GeneralParametersUpdate, StudySettingsUpdate
+from antares.craft.exceptions.exceptions import LinkDownloadError
 from antares.craft.model.study import Study
 from antares.datamanager.generator.generate_scenario_builder import _get_nb_ts, generate_scenario_builder
 from antares.datamanager.models.study_data_json_model import StudyData
@@ -1201,6 +1202,110 @@ def test_generate_scenario_builder_links_reversed_order_and_casing():
 
     sb.link.get_link.assert_called_with("at / fr")
     mock_link_sb.set_new_scenario.assert_called_with([1, 2, 1])
+
+
+@pytest.mark.parametrize("wildcard_entry", ["*/z_p2g_asservi", "z_p2g_asservi/*"])
+def test_generate_scenario_builder_links_wildcard_applies_modulo_to_every_link_of_area(wildcard_entry):
+    study = MagicMock()
+    study.get_settings.return_value.general_parameters.nb_years = 3
+    sb = MagicMock()
+    study.get_scenario_builder.return_value = sb
+
+    mock_df = MagicMock()
+    mock_df.shape = (8760, 2)
+    mock_link = MagicMock()
+    mock_link.get_capacity_direct.return_value = mock_df
+
+    study.get_links.return_value = {
+        "at / z_p2g_asservi": mock_link,
+        "be / z_p2g_asservi": mock_link,
+        "at / be": mock_link,
+    }
+
+    study_data = StudyData(
+        name="test_study",
+        scenario_builder_config={"Links": [wildcard_entry]},
+    )
+
+    generate_scenario_builder(study, study_data, set())
+
+    called_links = [c.args[0] for c in sb.link.get_link.call_args_list]
+    assert called_links == ["at / z_p2g_asservi", "be / z_p2g_asservi"]
+    set_new_scenario = sb.link.get_link.return_value.set_new_scenario
+    assert set_new_scenario.call_args_list == [call([1, 2, 1]), call([1, 2, 1])]
+
+
+@patch("antares.datamanager.generator.generate_scenario_builder.logger")
+def test_generate_scenario_builder_links_wildcard_warns_when_no_study_link_matches(mock_logger):
+    study = MagicMock()
+    study.get_settings.return_value.general_parameters.nb_years = 3
+    sb = MagicMock()
+    study.get_scenario_builder.return_value = sb
+    study.get_links.return_value = {"at / be": MagicMock()}
+
+    study_data = StudyData(
+        name="test_study",
+        scenario_builder_config={"Links": ["*/z_p2g_asservi"]},
+    )
+
+    generate_scenario_builder(study, study_data, set())
+
+    sb.link.get_link.assert_not_called()
+    warning_message = mock_logger.warning.call_args.args[0]
+    assert "'*/z_p2g_asservi' is ignored" in warning_message
+    assert "'z_p2g_asservi'" in warning_message
+
+
+def _study_with_link_capacity_error(error: Exception) -> tuple[MagicMock, MagicMock]:
+    study = MagicMock()
+    study.get_settings.return_value.general_parameters.nb_years = 4
+    sb = MagicMock()
+    study.get_scenario_builder.return_value = sb
+    mock_link = MagicMock()
+    mock_link.get_capacity_direct.side_effect = error
+    study.get_links.return_value = {"at / fr": mock_link}
+    return study, sb
+
+
+@patch("antares.datamanager.generator.generate_scenario_builder.generate_link_capacity_df")
+def test_generate_scenario_builder_links_study_capacity_read_error_falls_back_to_study_data(mock_gen_cap):
+    study, sb = _study_with_link_capacity_error(LinkDownloadError("at", "fr", "directcapacity", "boom"))
+    mock_df = MagicMock()
+    mock_df.shape = (8760, 3)
+    mock_gen_cap.return_value = mock_df
+    study_data = StudyData(
+        name="test_study",
+        scenario_builder_config={"Links": ["at/fr"]},
+        links={"at/fr": {"winterhcdirectmw": 1000}},
+    )
+
+    generate_scenario_builder(study, study_data, set())
+
+    sb.link.get_link.assert_called_once_with("at / fr")
+    sb.link.get_link.return_value.set_new_scenario.assert_called_once_with([1, 2, 3, 1])
+
+
+@patch("antares.datamanager.generator.generate_scenario_builder.generate_link_capacity_df")
+def test_generate_scenario_builder_links_invalid_study_data_skips_link(mock_gen_cap):
+    study, sb = _study_with_link_capacity_error(OSError("boom"))
+    mock_gen_cap.side_effect = KeyError("winterhpdirectmw")
+    study_data = StudyData(
+        name="test_study",
+        scenario_builder_config={"Links": ["at/fr"]},
+        links={"at/fr": {"winterhcdirectmw": 1000}},
+    )
+
+    generate_scenario_builder(study, study_data, set())
+
+    sb.link.get_link.assert_not_called()
+
+
+def test_generate_scenario_builder_links_unexpected_capacity_error_is_raised():
+    study, _ = _study_with_link_capacity_error(RuntimeError("unexpected"))
+    study_data = StudyData(name="test_study", scenario_builder_config={"Links": ["at/fr"]})
+
+    with pytest.raises(RuntimeError, match="unexpected"):
+        generate_scenario_builder(study, study_data, set())
 
 
 @patch("antares.datamanager.generator.generate_scenario_builder.pd.read_feather")
