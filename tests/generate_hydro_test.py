@@ -44,6 +44,12 @@ class MockHydro:
     def set_maxpower(self, df):
         self.series["maxpower"] = df
 
+    def set_credits_modulation(self, df):
+        self.series["credits_modulation"] = df
+
+    def set_inflow_pattern(self, df):
+        self.series["inflow_pattern"] = df
+
 
 class MockArea:
     def __init__(self, name="at"):
@@ -166,6 +172,20 @@ def test_generate_hydro_handles_properties_as_list(tmp_path, monkeypatch):
     props = area_obj.hydro.properties_updated
     assert props.follow_load is True
     assert props.reservoir_capacity == 3000
+
+
+def test_generate_hydro_sets_default_reservoir_when_no_reservoir_series(tmp_path, monkeypatch):
+    monkeypatch.setenv("NAS_PATH", str(tmp_path))
+    monkeypatch.setenv("PEGASE_HYDRO_TS_OUTPUT_DIRECTORY", str(tmp_path))
+
+    area_obj = MockArea()
+    generate_hydro(area_obj, {"properties": {"follow_load": True}, "series": []})
+
+    reservoir = area_obj.hydro.series["reservoir"]
+    assert reservoir.shape == (365, 3)
+    assert (reservoir[0] == 0).all()
+    assert (reservoir[1] == 0.5).all()
+    assert (reservoir[2] == 1).all()
 
 
 def test_generate_hydro_with_new_json_structure(tmp_path, monkeypatch):
