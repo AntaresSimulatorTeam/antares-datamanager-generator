@@ -30,6 +30,7 @@ DEFAULT_MAXPOWER_VALUE = 24
 EXPECTED_HOURS = 8760
 EXPECTED_DAYS = 365
 
+
 @track_theme(ExecutionContext.HYDRO_PARAMETERS)
 def generate_hydro(
     area_obj: Any,
