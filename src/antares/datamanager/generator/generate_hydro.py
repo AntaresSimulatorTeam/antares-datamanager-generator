@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional, Set
 
+import numpy as np
 import pandas as pd
 
 from antares.craft import HydroAllocation, HydroPropertiesUpdate
@@ -26,7 +27,8 @@ logger = get_logger(__name__)
 
 # Default value for maxpower series (columns 2 and 4 in the study file, but columns 1 and 3 here)
 DEFAULT_MAXPOWER_VALUE = 24
-
+EXPECTED_HOURS = 8760
+EXPECTED_DAYS = 365
 
 @track_theme(ExecutionContext.HYDRO_PARAMETERS)
 def generate_hydro(
@@ -116,6 +118,18 @@ def generate_hydro(
             maxpower_df["3"] = DEFAULT_MAXPOWER_VALUE
             area_obj.hydro.set_maxpower(maxpower_df)
 
+    if not any("_reservoir" in series_file for series_file in series_list):
+        df_reservoir_default = pd.DataFrame(
+            {0: np.zeros(EXPECTED_DAYS), 1: np.full(EXPECTED_DAYS, 0.5), 2: np.ones(EXPECTED_DAYS)}
+        )
+        area_obj.hydro.set_reservoir(df_reservoir_default)
+
+    df_default = pd.DataFrame(np.ones((2, 101), dtype=int))
+    area_obj.hydro.set_credits_modulation(df_default)
+    ones = np.ones(EXPECTED_HOURS, dtype=int)
+    data_inflow = np.column_stack([ones])
+    df_inflow_default = pd.DataFrame(data_inflow)
+    area_obj.hydro.set_inflow_pattern(df_inflow_default)
     execution_time_s = time.time() - start_time
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_hydro"})
