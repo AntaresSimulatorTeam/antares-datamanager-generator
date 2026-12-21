@@ -29,6 +29,7 @@ logger = get_logger(__name__)
 DEFAULT_MAXPOWER_VALUE = 24
 EXPECTED_HOURS = 8760
 EXPECTED_DAYS = 365
+PSP_VIRTUAL_AREA_ID_PREFIX = "w_hydro"
 
 
 @track_theme(ExecutionContext.HYDRO_PARAMETERS)
@@ -47,7 +48,18 @@ def generate_hydro(
     """
     start_time = time.time()
 
+    df_default = pd.DataFrame(np.ones((2, 101), dtype=int))
+    area_obj.hydro.set_credits_modulation(df_default)
+    ones = np.ones(EXPECTED_HOURS, dtype=int)
+    data_inflow = np.column_stack([ones])
+    df_inflow_default = pd.DataFrame(data_inflow)
+    area_obj.hydro.set_inflow_pattern(df_inflow_default)
+
     if not hydro:
+        df_reservoir_default = pd.DataFrame(
+            {0: np.zeros(EXPECTED_DAYS), 1: np.full(EXPECTED_DAYS, 0.5), 2: np.ones(EXPECTED_DAYS)}
+        )
+        area_obj.hydro.set_reservoir(df_reservoir_default)
         return
 
     resolved_area_name = area_name or area_obj.name
@@ -125,12 +137,6 @@ def generate_hydro(
         )
         area_obj.hydro.set_reservoir(df_reservoir_default)
 
-    df_default = pd.DataFrame(np.ones((2, 101), dtype=int))
-    area_obj.hydro.set_credits_modulation(df_default)
-    ones = np.ones(EXPECTED_HOURS, dtype=int)
-    data_inflow = np.column_stack([ones])
-    df_inflow_default = pd.DataFrame(data_inflow)
-    area_obj.hydro.set_inflow_pattern(df_inflow_default)
     execution_time_s = time.time() - start_time
     extra = get_theme_for_logging() or {}
     extra.update({"executionTime": str(round(execution_time_s, 3)), "methodName": "generate_hydro"})
@@ -200,6 +206,21 @@ def set_hydro_allocation(area_obj: Any, allocation_data: dict[str, float]) -> No
         if target_area_lower != current_area_id:
             unique_allocations[target_area_lower] = HydroAllocation(area_id=target_area_lower, coefficient=coefficient)
     area_obj.hydro.set_allocation(list(unique_allocations.values()))
+    _remove_psp_virtual_areas_from_allocation(area_obj.hydro)
+
+
+def _remove_psp_virtual_areas_from_allocation(hydro: Any) -> None:
+    # antares-craft always writes the current area in its allocation and exposes no public API to remove it
+    allocations = [
+        allocation for allocation in hydro.allocation if not allocation.area_id.startswith(PSP_VIRTUAL_AREA_ID_PREFIX)
+    ]
+    if len(allocations) == len(hydro.allocation):
+        return
+    save_allocation_ini = getattr(getattr(hydro, "_service", None), "save_allocation_ini", None)
+    if save_allocation_ini is not None:  # local studies only
+        content = {allocation.area_id: allocation.coefficient for allocation in allocations}
+        save_allocation_ini({"[allocation]": content}, hydro.area_id)
+    hydro._allocation = allocations
 
 
 @track_theme(ExecutionContext.HYDRO_PARAMETERS)
