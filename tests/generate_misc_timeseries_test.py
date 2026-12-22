@@ -45,8 +45,7 @@ def test_build_misc_timeseries_matrix_maps_group_with_single_series(mock_read_fe
 
     (tmp_path / "f1.arrow").write_text("x", encoding="utf-8")
 
-    df_ones = pd.DataFrame({"FR": [1.0] * 8760})
-    mock_read_feather.return_value = df_ones
+    mock_read_feather.return_value = pd.DataFrame({"FR": [333.0] * 8760})
 
     misc = {
         "waste": {
@@ -58,9 +57,10 @@ def test_build_misc_timeseries_matrix_maps_group_with_single_series(mock_read_fe
     matrix = build_misc_timeseries_matrix("FR", misc)
 
     assert matrix.shape == (8760, 8)
-    # load_factor(1.0) is sdivided by 1000
-    assert float(matrix["Waste"].iloc[0]) == 0.1
-    assert float(matrix["Waste"].iloc[-1]) == 0.1
+    # (333 / 1000) * 100 = 33.3, rounded to an integer
+    assert pd.api.types.is_integer_dtype(matrix["Waste"])
+    assert matrix["Waste"].iloc[0] == 33
+    assert matrix["Waste"].iloc[-1] == 33
 
 
 @patch("antares.datamanager.generator.generate_misc_timeseries.settings")
@@ -72,8 +72,8 @@ def test_build_misc_timeseries_matrix_maps_hydrokinetic_and_wave_to_other(mock_r
     (tmp_path / "wave.arrow").write_text("x", encoding="utf-8")
 
     mock_read_feather.side_effect = [
-        pd.DataFrame({"FR": [0.1] * 8760}),
-        pd.DataFrame({"FR": [0.2] * 8760}),
+        pd.DataFrame({"FR": [100.0] * 8760}),
+        pd.DataFrame({"FR": [200.0] * 8760}),
     ]
 
     misc = {
@@ -83,8 +83,8 @@ def test_build_misc_timeseries_matrix_maps_hydrokinetic_and_wave_to_other(mock_r
 
     matrix = build_misc_timeseries_matrix("FR", misc)
 
-    # Other = (0.1/1000)*100 + (0.2/1000)*50 = 0.02
-    assert float(matrix["Other"].iloc[42]) == 0.02
+    # Other = (100/1000)*100 + (200/1000)*50 = 20
+    assert matrix["Other"].iloc[42] == 20
 
 
 @patch("antares.datamanager.generator.generate_misc_timeseries.settings")
@@ -229,7 +229,7 @@ def test_build_misc_timeseries_matrix_applies_configured_capacity_conversion(
     mock_settings.misc_ts_directory = tmp_path
     (tmp_path / "f1.arrow").write_text("x", encoding="utf-8")
 
-    mock_read_feather.return_value = pd.DataFrame({"FR": [1.0] * 8760})
+    mock_read_feather.return_value = pd.DataFrame({"FR": [250.0] * 8760})
 
     misc = {
         "waste": {
@@ -240,5 +240,5 @@ def test_build_misc_timeseries_matrix_applies_configured_capacity_conversion(
 
     matrix = build_misc_timeseries_matrix("FR", misc)
 
-    # 100 / 1000 = 0.1
-    assert float(matrix["Waste"].iloc[0]) == 0.1
+    # (250 / 1000) * 100 = 25
+    assert matrix["Waste"].iloc[0] == 25
