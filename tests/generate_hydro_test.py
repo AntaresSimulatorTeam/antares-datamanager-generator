@@ -14,20 +14,29 @@ import pytest
 
 import pandas as pd
 
-from antares.datamanager.generator.generate_hydro import generate_hydro
+from antares.craft import HydroAllocation, create_study_local, read_study_local
+from antares.datamanager.generator.generate_hydro import generate_hydro, set_hydro_allocation
 
 
 class MockHydro:
-    def __init__(self):
+    def __init__(self, area_id="at"):
+        self.area_id = area_id
         self.properties_updated = None
         self.allocations = None
+        self._allocation = []
         self.series = {}
+
+    @property
+    def allocation(self):
+        return self._allocation
 
     def update_properties(self, props):
         self.properties_updated = props
 
     def set_allocation(self, allocations):
         self.allocations = allocations
+        # Mimics antares-craft, which always re-adds the current area
+        self._allocation = [HydroAllocation(area_id=self.area_id), *allocations]
 
     def set_mod_series(self, df):
         self.series["mod"] = df
@@ -44,11 +53,17 @@ class MockHydro:
     def set_maxpower(self, df):
         self.series["maxpower"] = df
 
+    def set_credits_modulation(self, df):
+        self.series["credits_modulation"] = df
+
+    def set_inflow_pattern(self, df):
+        self.series["inflow_pattern"] = df
+
 
 class MockArea:
     def __init__(self, name="at"):
         self.name = name
-        self.hydro = MockHydro()
+        self.hydro = MockHydro(name.lower())
 
 
 def test_generate_hydro_updates_properties_and_series(tmp_path, monkeypatch):
@@ -103,11 +118,25 @@ def test_generate_hydro_updates_properties_and_series(tmp_path, monkeypatch):
     assert len(area_obj.hydro.series["mod"]) == 8760
 
 
-def test_generate_hydro_empty_input():
+@pytest.mark.parametrize("hydro", [{}, None])
+def test_generate_hydro_empty_input_sets_default_series(hydro):
     area_obj = MockArea(name="at")
-    # Should return early and not raise any error
-    assert generate_hydro(area_obj, {}) is None
+
+    assert generate_hydro(area_obj, hydro) is None
+
     assert area_obj.hydro.properties_updated is None
+    assert area_obj.hydro.allocations is None
+    series = area_obj.hydro.series
+    assert set(series) == {"credits_modulation", "inflow_pattern", "reservoir"}
+    assert series["credits_modulation"].shape == (2, 101)
+    assert (series["credits_modulation"] == 1).all().all()
+    assert series["inflow_pattern"].shape == (8760, 1)
+    assert (series["inflow_pattern"] == 1).all().all()
+    reservoir = series["reservoir"]
+    assert reservoir.shape == (365, 3)
+    assert (reservoir[0] == 0).all()
+    assert (reservoir[1] == 0.5).all()
+    assert (reservoir[2] == 1).all()
 
 
 def test_generate_hydro_missing_file(tmp_path, monkeypatch):
@@ -168,6 +197,20 @@ def test_generate_hydro_handles_properties_as_list(tmp_path, monkeypatch):
     assert props.reservoir_capacity == 3000
 
 
+def test_generate_hydro_sets_default_reservoir_when_no_reservoir_series(tmp_path, monkeypatch):
+    monkeypatch.setenv("NAS_PATH", str(tmp_path))
+    monkeypatch.setenv("PEGASE_HYDRO_TS_OUTPUT_DIRECTORY", str(tmp_path))
+
+    area_obj = MockArea()
+    generate_hydro(area_obj, {"properties": {"follow_load": True}, "series": []})
+
+    reservoir = area_obj.hydro.series["reservoir"]
+    assert reservoir.shape == (365, 3)
+    assert (reservoir[0] == 0).all()
+    assert (reservoir[1] == 0.5).all()
+    assert (reservoir[2] == 1).all()
+
+
 def test_generate_hydro_with_new_json_structure(tmp_path, monkeypatch):
     monkeypatch.setenv("NAS_PATH", str(tmp_path))
     monkeypatch.setenv("PEGASE_HYDRO_TS_OUTPUT_DIRECTORY", str(tmp_path))
@@ -219,6 +262,21 @@ def test_generate_hydro_with_new_json_structure(tmp_path, monkeypatch):
     assert "mingen" in area_obj.hydro.series
     assert "reservoir" in area_obj.hydro.series
     assert "maxpower" in area_obj.hydro.series
+
+
+def test_set_hydro_allocation_removes_psp_virtual_area_from_study(tmp_path):
+    study = create_study_local("psp-alloc", "9.2", tmp_path)
+    study.create_area("AT")
+    study.create_area("DE")
+    psp_area = study.create_area("w_hydro_open_at")
+
+    set_hydro_allocation(psp_area, {"AT": 1.0, "DE": 0.5})
+
+    expected = [("at", 1.0), ("de", 0.5)]
+    assert [(a.area_id, a.coefficient) for a in psp_area.hydro.allocation] == expected
+    reloaded = read_study_local(tmp_path / "psp-alloc").get_areas()["w_hydro_open_at"]
+    assert [(a.area_id, a.coefficient) for a in reloaded.hydro.allocation if a.area_id != "w_hydro_open_at"] == expected
+    assert "w_hydro_open_at" not in (tmp_path / "psp-alloc/input/hydro/allocation/w_hydro_open_at.ini").read_text()
 
 
 def test_generate_hydro_psp_maxpower_uses_named_columns(tmp_path, monkeypatch):
