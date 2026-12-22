@@ -351,11 +351,10 @@ def test_generate_profile_H2_with_zero_load_factors():
     cluster_wind = _make_mock_res_cluster(df_zeros, name="wind_onshore")
 
     res_clusters = {"solar_pv": cluster_pv, "wind_onshore": cluster_wind}
-    area_link = {"capacity": 100.0}
+    area_link = {"capacity": 100.0, "part_pv_mix": 0.4}
     parameters = {
         "FC_electrolyseur": 0.6,
         "Facteur_surdimension_ENR": 1.2,
-        "Part_PV_mix": 0.4,
     }
 
     result = generate_profile_hydro(res_clusters, area_link, parameters)
@@ -371,11 +370,10 @@ def test_generate_profile_H2_nominal():
     cluster_wind = _make_mock_res_cluster(df_wind, name="wind_onshore")
 
     res_clusters = {"solar_pv": cluster_pv, "wind_onshore": cluster_wind}
-    area_link = {"capacity": 1000.0}
+    area_link = {"capacity": 1000.0, "part_pv_mix": 0.5}
     parameters = {
         "FC_electrolyseur": 0.5,
         "Facteur_surdimension_ENR": 1.0,
-        "Part_PV_mix": 0.5,
     }
 
     result = generate_profile_hydro(res_clusters, area_link, parameters)
@@ -391,12 +389,11 @@ def test_generate_profile_h2_default_parameters():
     cluster_wind = _make_mock_res_cluster(df_wind, name="wind_onshore")
 
     res_clusters = {"solar_pv": cluster_pv, "wind_onshore": cluster_wind}
-    area_link = {"capacity": 500.0}
+    area_link = {"capacity": 500.0, "part_pv_mix": 0.5}
 
     # Parameters with missing or non-float values use default values (fc_elec=0.0 -> profile is 0)
     parameters_missing = {
         "Facteur_surdimension_ENR": 1.2,
-        "Part_PV_mix": 0.5,
     }
     result = generate_profile_hydro(res_clusters, area_link, parameters_missing)
     assert result.shape == (EXPECTED_HOURS, 1)
@@ -405,9 +402,9 @@ def test_generate_profile_h2_default_parameters():
     parameters_invalid = {
         "FC_electrolyseur": "not_a_number",
         "Facteur_surdimension_ENR": "invalid",
-        "Part_PV_mix": "invalid",
     }
-    result_invalid = generate_profile_hydro(res_clusters, area_link, parameters_invalid)
+    area_link_invalid = {"capacity": 500.0, "part_pv_mix": "invalid"}
+    result_invalid = generate_profile_hydro(res_clusters, area_link_invalid, parameters_invalid)
     assert result_invalid.shape == (EXPECTED_HOURS, 1)
     assert np.all(result_invalid.to_numpy() == 0.0)
 
@@ -431,16 +428,31 @@ def test_generate_profile_h2_cluster_discovery_by_group():
     cluster_wind.get_timeseries.return_value = df_wind
 
     res_clusters = {"solar_pv": cluster_pv, "wind_onshore": cluster_wind}
-    area_link = {"capacity": 1000.0}
+    area_link = {"capacity": 1000.0, "part_pv_mix": 0.5}
     parameters = {
         "FC_electrolyseur": 0.5,
         "Facteur_surdimension_ENR": 1.0,
-        "Part_PV_mix": 0.5,
     }
 
     result = generate_profile_hydro(res_clusters, area_link, parameters)
     assert result.shape == (EXPECTED_HOURS, 1)
     assert not result.empty
+
+
+@pytest.mark.parametrize(
+    ("used_group", "part_pv_mix"),
+    [("wind_onshore", 0.0), ("solar_pv", 1.0)],
+)
+def test_generate_profile_h2_should_use_only_technology_with_whole_share(used_group, part_pv_mix):
+    res_clusters = {used_group: _make_mock_res_cluster(pd.DataFrame({"s1": [0.5] * EXPECTED_HOURS}))}
+    area_link = {"capacity": 1000.0, "part_pv_mix": part_pv_mix}
+    parameters = {"FC_electrolyseur": 0.5, "Facteur_surdimension_ENR": 1.0}
+
+    result = generate_profile_hydro(res_clusters, area_link, parameters)
+
+    # Whole supply on one technology: virtual capacity 1000 MW, profile = 0.5 * 1000
+    assert result.shape == (EXPECTED_HOURS, 1)
+    assert np.allclose(result.to_numpy(), 500.0)
 
 
 # ---------------------------------------------------------------------------
@@ -633,13 +645,12 @@ def test_create_p2g_asservi_links_success():
 
     type_data = {
         "links": {
-            "FR": {"capacity": 140},
-            "BE": {"capacity": 300},
+            "FR": {"capacity": 140, "part_pv_mix": 0.5},
+            "BE": {"capacity": 300, "part_pv_mix": 0.5},
         },
         "parameters": {
             "FC_electrolyseur": 0.5,
             "Facteur_surdimension_ENR": 1.2,
-            "Part_PV_mix": 0.5,
         },
     }
 
@@ -727,12 +738,11 @@ def test_create_p2g_asservi_links_case_insensitive_areas():
 
     type_data = {
         "links": {
-            "FR": {"capacity": 140},
+            "FR": {"capacity": 140, "part_pv_mix": 0.5},
         },
         "parameters": {
             "FC_electrolyseur": 0.5,
             "Facteur_surdimension_ENR": 1.2,
-            "Part_PV_mix": 0.5,
         },
     }
 
@@ -754,13 +764,12 @@ def test_create_p2g_asservi_links_missing_area_or_renewables():
 
     type_data = {
         "links": {
-            "FR": {"capacity": 140},  # FR is None in study areas
-            "BE": {"capacity": 300},  # BE has empty renewables
+            "FR": {"capacity": 140, "part_pv_mix": 0.5},  # FR is None in study areas
+            "BE": {"capacity": 300, "part_pv_mix": 0.5},  # BE has empty renewables
         },
         "parameters": {
             "FC_electrolyseur": 0.5,
             "Facteur_surdimension_ENR": 1.2,
-            "Part_PV_mix": 0.5,
         },
     }
 
@@ -829,11 +838,10 @@ def test_generate_p2g_complete(mock_gen_modulation, base_capacity):
                 "cost": 78.0,
             },
             "modulation": "H2",
-            "links": {"FR": {"capacity": 140}},
+            "links": {"FR": {"capacity": 140, "part_pv_mix": 0.9}},
             "parameters": {
                 "FC_electrolyseur": 0.5,
                 "Facteur_surdimension_ENR": 1.2,
-                "Part_PV_mix": 0.9,
             },
         },
     }
