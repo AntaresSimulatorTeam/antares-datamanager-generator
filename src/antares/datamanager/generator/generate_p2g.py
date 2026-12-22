@@ -95,6 +95,23 @@ def _generate_link_series() -> pd.DataFrame:
     return pd.DataFrame(data)
 
 
+def _get_used_timeseries(cluster: Any, capacity_virtual: float, label: str, expected_hours: int) -> pd.DataFrame | None:
+    """Return the cluster load factors, or None when the technology is not used (no cluster, no capacity)."""
+    if cluster is None:
+        if capacity_virtual > 0:
+            raise P2GGenerationError(f"Les séries temporelles du cluster EnR {label} sont manquantes.")
+        return None
+
+    time_series: pd.DataFrame | None = cluster.get_timeseries()
+    if time_series is None:
+        raise P2GGenerationError(f"Les séries temporelles du cluster EnR {label} sont manquantes.")
+    if len(time_series) != expected_hours:
+        raise P2GGenerationError(
+            f"Les séries doivent comporter {expected_hours} lignes (reçu {label}: {len(time_series)})."
+        )
+    return time_series
+
+
 @track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def generate_h2_profile_time_series(
     cluster_solar_pv: Any,
@@ -104,49 +121,33 @@ def generate_h2_profile_time_series(
     capacity_p2g: float,
     expected_hours: int = EXPECTED_HOURS,
 ) -> pd.DataFrame:
-    """
-    Génère la série temporelle Profil_H2(t) :
-        Production_ENR(t) = FC_PV(t) * Capacité_PV_virtuelle + FC_Eol(t) * Capacité_Eol_virtuelle
-        Profil_H2(t) = min(Production_ENR(t), Capacité_P2G)
+    """Build Profil_H2(t) = min(FC_PV(t) * Capacité_PV_virtuelle + FC_Eol(t) * Capacité_Eol_virtuelle, Capacité_P2G).
 
-    Retourne un DataFrame ayant les mêmes dimensions (8760 lignes) et colonnes
-    que cluster_wind_onshore.
+    A cluster is None when the technology is not used (its virtual capacity is then 0).
+
+    Raises:
+        P2GGenerationError: if a used series is missing or invalid, or if PV and wind shapes differ.
     """
-    if cluster_solar_pv is None or cluster_wind_onshore is None:
+    used_series = [
+        (time_series, float(capacity))
+        for cluster, capacity, label in (
+            (cluster_solar_pv, capacity_pv_virtual, "PV"),
+            (cluster_wind_onshore, capacity_onshore_virtual, "Wind"),
+        )
+        if (time_series := _get_used_timeseries(cluster, capacity, label, expected_hours)) is not None
+    ]
+    if not used_series:
         raise P2GGenerationError("Les séries temporelles de l'un des clusters EnR sont manquantes.")
 
-    ts_pv = cluster_solar_pv.get_timeseries()
-    ts_wind = cluster_wind_onshore.get_timeseries()
+    shapes = [time_series.shape for time_series, _ in used_series]
+    if len(set(shapes)) > 1:
+        raise P2GGenerationError(f"Incohérence du nombre de colonnes/scénarios entre PV et Éolien ({shapes}).")
 
-    if ts_pv is None or ts_wind is None:
-        raise P2GGenerationError("Les séries temporelles de l'un des clusters EnR sont manquantes.")
-
-    if len(ts_wind) != expected_hours or len(ts_pv) != expected_hours:
-        raise P2GGenerationError(
-            f"Les séries doivent comporter {expected_hours} lignes (reçu PV: {len(ts_pv)}, Wind: {len(ts_wind)})."
-        )
-
-    # Conversion en tableaux numpy pour s'affranchir des différences éventuelles de noms de colonnes
-    pv_values = ts_pv.to_numpy()
-    wind_values = ts_wind.to_numpy()
-
-    if pv_values.shape != wind_values.shape:
-        raise P2GGenerationError(
-            f"Incohérence du nombre de colonnes/scénarios entre PV ({pv_values.shape}) et Éolien ({wind_values.shape})."
-        )
-
-    # 1. Calcul de Production_ENR(t)
-    production_enr = (pv_values * float(capacity_pv_virtual)) + (wind_values * float(capacity_onshore_virtual))
-
-    # 2. Application du plafonnement Profil_H2(t) = min(Production_ENR(t), Capacité_P2G)
+    production_enr = sum(time_series.to_numpy() * capacity for time_series, capacity in used_series)
     profile_h2_values = np.minimum(production_enr, capacity_p2g)
 
-    # 3. Reconstruction du DataFrame avec les colonnes et l'index de cluster_wind_onshore
-    return pd.DataFrame(
-        profile_h2_values.round(),
-        columns=ts_wind.columns,
-        index=ts_wind.index,
-    )
+    reference = used_series[0][0]
+    return pd.DataFrame(profile_h2_values.round(), columns=reference.columns, index=reference.index)
 
 
 @track_theme(ExecutionContext.P2G_MARKET_MODULATION)
@@ -239,6 +240,13 @@ def generate_modulation_matrix(
     return pd.DataFrame(data_4cols)
 
 
+def _to_float(raw: Any, default: float) -> float:
+    try:
+        return float(raw) if raw is not None else default
+    except (ValueError, TypeError):
+        return default
+
+
 @track_theme(ExecutionContext.P2G_CAPACITY_COST)
 def generate_profile_hydro(res_clusters: Any, area_link: Any, parameters: Any) -> pd.DataFrame:
     if not isinstance(parameters, dict):
@@ -246,37 +254,21 @@ def generate_profile_hydro(res_clusters: Any, area_link: Any, parameters: Any) -
     if not isinstance(area_link, dict):
         area_link = {}
 
-    fc_elec_raw = parameters.get("FC_electrolyseur")
-    fc_enr_raw = parameters.get("Facteur_surdimension_ENR")
-    part_pv_mix_raw = parameters.get("Part_PV_mix")
-    capacity_p2g_raw = area_link.get("capacity", 0.0)
-
-    try:
-        fc_elec = float(fc_elec_raw) if fc_elec_raw is not None else 0.0
-    except (ValueError, TypeError):
-        fc_elec = 0.0
-
-    try:
-        fc_enr = float(fc_enr_raw) if fc_enr_raw is not None else 1.0
-    except (ValueError, TypeError):
-        fc_enr = 1.0
-
-    try:
-        part_pv_mix = float(part_pv_mix_raw) if part_pv_mix_raw is not None else 0.0
-    except (ValueError, TypeError):
-        part_pv_mix = 0.0
-
-    try:
-        capacity_p2g = float(capacity_p2g_raw) if capacity_p2g_raw is not None else 0.0
-    except (ValueError, TypeError):
-        capacity_p2g = 0.0
+    fc_elec = _to_float(parameters.get("FC_electrolyseur"), default=0.0)
+    fc_enr = _to_float(parameters.get("Facteur_surdimension_ENR"), default=1.0)
+    part_pv_mix = _to_float(area_link.get("part_pv_mix"), default=0.0)
+    capacity_p2g = _to_float(area_link.get("capacity"), default=0.0)
 
     # Calcul des besoins en EnR
     yearly_h2_production = capacity_p2g * fc_elec * EXPECTED_HOURS
     enr_supply = yearly_h2_production * fc_enr
 
-    cluster_solar_pv = res_clusters.get("solar_pv")
-    cluster_wind_onshore = res_clusters.get("wind_onshore")
+    # A technology with a 0% share is not used, so the area may have no cluster for it
+    # part_pv_mix = 0 -> everything to wind_onshore
+    # part_pv_mix = 1 -> everything to solar_pv
+    # part_pv_mix = 0.4 -> 40% to solar_pv, 60% to wind_onshore
+    cluster_solar_pv = res_clusters.get("solar_pv") if part_pv_mix > 0 else None
+    cluster_wind_onshore = res_clusters.get("wind_onshore") if part_pv_mix < 1 else None
 
     # solar pv
     solar_pv_supply = part_pv_mix * enr_supply
@@ -393,13 +385,12 @@ def generate_p2g(study: Study, data_p2g: dict[str, Any], used_files: set[Path] |
         },
         "modulation": "H2",
         "links": {
-          "FR": { "capacity": 140 },
-          "BE": { "capacity": 300 }
+          "FR": { "capacity": 140, "part_pv_mix": 0.9 },
+          "BE": { "capacity": 300, "part_pv_mix": 0.0 }
         },
         "parameters": {
           "FC_electrolyseur": 0.5,
-          "Facteur_surdemension_ENR": 1.2,
-          "Part_PV_mix": 0.9
+          "Facteur_surdemension_ENR": 1.2
         }
       }
     }}
