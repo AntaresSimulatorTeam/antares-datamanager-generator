@@ -74,7 +74,7 @@ def generate_misc_timeseries(
 def build_misc_timeseries_matrix(
     area_name: str, misc: dict[str, Any], used_files: Optional[Set[Path]] = None
 ) -> pd.DataFrame:
-    matrix = pd.DataFrame(np.zeros((EXPECTED_HOURS, len(MISC_COLUMNS)), dtype=np.float64), columns=MISC_COLUMNS)
+    matrix = pd.DataFrame(np.zeros((EXPECTED_HOURS, len(MISC_COLUMNS)), dtype=int), columns=MISC_COLUMNS)
 
     if not misc:
         return matrix
@@ -104,7 +104,7 @@ def build_misc_timeseries_matrix(
         # _validate_normalized_load_factor(normalized_load_factor, area_name, group_name)
 
         # ts_values = load_factor_mean X puissance total (0 < load_factor < 1)
-        matrix[target_column] += normalized_load_factor * capacity
+        matrix[target_column] += (normalized_load_factor * capacity).round().astype(int)
 
     if unmapped_groups_found:
         extra = get_theme_for_logging() or {}
