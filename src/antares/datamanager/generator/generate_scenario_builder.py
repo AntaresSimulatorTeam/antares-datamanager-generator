@@ -30,6 +30,7 @@ from antares.craft.model.study import Study
 from antares.craft.tools.contents_tool import transform_name_to_id
 from antares.datamanager.core.settings import settings
 from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, track_theme
+from antares.datamanager.exceptions.exceptions import HydroTimeseriesMismatchError
 from antares.datamanager.generator.generate_link_matrices import generate_link_capacity_df
 from antares.datamanager.logs.logging_setup import get_logger
 from antares.datamanager.models.study_data_json_model import StudyData
@@ -212,11 +213,37 @@ def _get_area_load_nb_ts(area: "Area") -> int:
     return _matrix_nb_ts(area.get_load_matrix())
 
 
-def _get_area_hydro_nb_ts(area: "Area") -> int:
+_HYDRO_TS_GETTERS: dict[str, str] = {
+    "ror": "get_ror_series",
+    "mod": "get_mod_series",
+    "mingen": "get_mingen",
+}
+
+
+def _get_area_hydro_ts_counts(area: "Area") -> dict[str, int]:
     hydro = getattr(area, "hydro", None)
-    if hydro is None or not hasattr(hydro, "get_ror_series"):
-        return 0
-    return _matrix_nb_ts(hydro.get_ror_series())
+    counts: dict[str, int] = {}
+    for ts_type, getter_name in _HYDRO_TS_GETTERS.items():
+        getter = getattr(hydro, getter_name, None) if hydro is not None else None
+        counts[ts_type] = _matrix_nb_ts(getter()) if callable(getter) else 0
+    return counts
+
+
+def _get_area_hydro_nb_ts(area: "Area", area_id: str = "") -> int:
+    """
+    Number of hydro TS to scenarise for an area, based on its ROR, MOD and mingen series:
+    - types with <= 1 column are not scenarised;
+    - all types with > 1 column must share the same number of columns, which is returned;
+    - otherwise a HydroTimeseriesMismatchError is raised.
+    Returns a value <= 1 when no type has more than one column.
+    """
+    counts = _get_area_hydro_ts_counts(area)
+    scenarised_counts = {nb_ts for nb_ts in counts.values() if nb_ts > 1}
+    if len(scenarised_counts) > 1:
+        raise HydroTimeseriesMismatchError(area_id or str(getattr(area, "id", "")), counts)
+    if scenarised_counts:
+        return scenarised_counts.pop()
+    return max(counts.values(), default=0)
 
 
 def _get_renewable_cluster_nb_ts(area: "Area", area_id: str, cluster_id: Any, cluster: Any) -> int:
@@ -291,7 +318,14 @@ def _get_nb_ts(study: Study, study_data: StudyData, category: str) -> int:
                     return nb_ts
 
             elif category == "hydro":
-                nb_ts = _get_area_hydro_nb_ts(target_area)
+                try:
+                    nb_ts = _get_area_hydro_nb_ts(target_area, area_name)
+                except HydroTimeseriesMismatchError as e:
+                    # Raised later when hydro scenarisation is actually requested for this area
+                    extra = get_theme_for_logging() or {}
+                    extra.update({"methodName": "_get_nb_ts"})
+                    logger.warning(str(e), extra=extra)
+                    continue
                 if nb_ts > 1:
                     return nb_ts
 
@@ -441,7 +475,12 @@ def _generate_scenarised_climatic_data_series(
 
             if "hydro" in climatic_data:
                 try:
-                    hydro_nb_ts = _get_area_hydro_nb_ts(area_obj)
+                    hydro_nb_ts = _get_area_hydro_nb_ts(area_obj, str(area_id))
+                except HydroTimeseriesMismatchError as e:
+                    extra = get_theme_for_logging() or {}
+                    extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
+                    logger.error(str(e), extra=extra)
+                    raise
                 except Exception as e:
                     extra = get_theme_for_logging() or {}
                     extra.update({"methodName": "_generate_scenarised_climatic_data_series"})
