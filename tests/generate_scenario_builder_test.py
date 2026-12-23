@@ -18,7 +18,12 @@ from unittest.mock import MagicMock, call, patch
 from antares.craft import BuildingMode, GeneralParametersUpdate, StudySettingsUpdate
 from antares.craft.exceptions.exceptions import LinkDownloadError
 from antares.craft.model.study import Study
-from antares.datamanager.generator.generate_scenario_builder import _get_nb_ts, generate_scenario_builder
+from antares.datamanager.exceptions.exceptions import HydroTimeseriesMismatchError
+from antares.datamanager.generator.generate_scenario_builder import (
+    _get_area_hydro_nb_ts,
+    _get_nb_ts,
+    generate_scenario_builder,
+)
 from antares.datamanager.models.study_data_json_model import StudyData
 
 
@@ -230,6 +235,66 @@ def test_generate_scenario_builder_reference_from_load_even_if_not_in_modulo(moc
     # Reference should be 10 (from load), even if load is not in climatic data
     expected_scenario = [1, 2, 3, 4, 5]  # Only 5 years requested in study
     sb.hydro.get_area("FR").set_new_scenario.assert_called_with(expected_scenario)
+
+
+def _hydro_area(ror: int, mod: int, mingen: int) -> MagicMock:
+    area = MagicMock()
+    area.get_load_matrix.return_value = None
+    area.hydro.get_ror_series.return_value = MagicMock(shape=(8760, ror))
+    area.hydro.get_mod_series.return_value = MagicMock(shape=(365, mod))
+    area.hydro.get_mingen.return_value = MagicMock(shape=(8760, mingen))
+    return area
+
+
+@pytest.mark.parametrize(
+    "ror, mod, mingen, expected_nb_ts",
+    [
+        (1, 1, 1, 1),
+        (1, 200, 1, 200),
+        (200, 1, 1, 200),
+        (1, 1, 200, 200),
+        (200, 200, 1, 200),
+        (200, 200, 200, 200),
+    ],
+)
+def test_get_area_hydro_nb_ts_uses_types_with_more_than_one_column(ror, mod, mingen, expected_nb_ts):
+    assert _get_area_hydro_nb_ts(_hydro_area(ror, mod, mingen), "fr") == expected_nb_ts
+
+
+@pytest.mark.parametrize("ror, mod, mingen", [(186, 200, 1), (200, 200, 186)])
+def test_get_area_hydro_nb_ts_raises_on_column_mismatch(ror, mod, mingen):
+    with pytest.raises(HydroTimeseriesMismatchError) as excinfo:
+        _get_area_hydro_nb_ts(_hydro_area(ror, mod, mingen), "fr")
+
+    assert "area 'fr'" in str(excinfo.value)
+    assert f"found ror={ror}, mod={mod}, mingen={mingen}" in str(excinfo.value)
+
+
+def test_generate_scenario_builder_hydro_scenarised_from_mod_series():
+    study = MagicMock()
+    study.get_settings.return_value.general_parameters.nb_years = 5
+    study.get_areas.return_value = {"fr": _hydro_area(ror=1, mod=3, mingen=1)}
+    sb = MagicMock()
+    study.get_scenario_builder.return_value = sb
+    study_data = StudyData(name="test_study", scenario_builder_config={"Climatic data": ["hydro"]})
+
+    generate_scenario_builder(study, study_data, set())
+
+    sb.hydro.get_area("fr").set_new_scenario.assert_called_with([1, 2, 3, 1, 2])
+
+
+def test_generate_scenario_builder_hydro_raises_on_column_mismatch():
+    study = MagicMock()
+    study.get_settings.return_value.general_parameters.nb_years = 5
+    study.get_areas.return_value = {"fr": _hydro_area(ror=186, mod=200, mingen=1)}
+    sb = MagicMock()
+    study.get_scenario_builder.return_value = sb
+    study_data = StudyData(name="test_study", scenario_builder_config={"Climatic data": ["hydro"]})
+
+    with pytest.raises(HydroTimeseriesMismatchError):
+        generate_scenario_builder(study, study_data, set())
+
+    sb.hydro.get_area.return_value.set_new_scenario.assert_not_called()
 
 
 @patch("antares.datamanager.generator.generate_scenario_builder.pd.read_feather")

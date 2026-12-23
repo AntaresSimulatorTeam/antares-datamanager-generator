@@ -69,3 +69,13 @@ class MEGenerationError(Exception):
     def __init__(self, message: str) -> None:
         self.message = message
         super().__init__(self.message)
+
+
+class HydroTimeseriesMismatchError(Exception):
+    def __init__(self, area_id: str, nb_ts_by_type: dict[str, int]) -> None:
+        found = ", ".join(f"{ts_type}={nb_ts}" for ts_type, nb_ts in nb_ts_by_type.items())
+        self.message = (
+            f"Hydro timeseries of area '{area_id}' cannot be scenarised: when several of ROR, MOD and mingen "
+            f"series have more than one column, they must all have the same number of columns (found {found})."
+        )
+        super().__init__(self.message)
