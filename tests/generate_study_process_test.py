@@ -235,18 +235,17 @@ def test_generate_study_applies_playlist_from_json(playlist_generation):
     playlist_generation({"general_parameters": {"nb_years": 42}, "playlist_parameters": {"1": 1, "35": 27, "42": 23}})
     study = MagicMock()
     study.path = ""
+    study.get_settings.return_value.general_parameters.nb_years = 42
     factory = MagicMock()
     factory.create_study.return_value = study
 
     generate_study("study_id", factory)
 
-    study.set_playlist.assert_called_once_with(
-        {
-            1: PlaylistParameters(status=True, weight=1),
-            35: PlaylistParameters(status=True, weight=27),
-            42: PlaylistParameters(status=True, weight=23),
-        }
-    )
+    expected = {year: PlaylistParameters(status=False, weight=1) for year in range(1, 43)}
+    expected[1] = PlaylistParameters(status=True, weight=1)
+    expected[35] = PlaylistParameters(status=True, weight=27)
+    expected[42] = PlaylistParameters(status=True, weight=23)
+    study.set_playlist.assert_called_once_with(expected)
     method_names = [mock_call[0] for mock_call in study.mock_calls]
     assert method_names.index("update_settings") < method_names.index("set_playlist")
 
@@ -275,12 +274,15 @@ def test_generate_study_skips_absent_or_empty_playlist(playlist_generation, stud
         ({"1": None}, "Invalid playlist weight"),
         ({"1": float("nan")}, "Invalid playlist weight"),
         ({"1": 1, "01": 2}, "Duplicate playlist year"),
+        ({"0": 1}, "out of range"),
+        ({"11": 1}, "out of range"),
     ],
 )
 def test_generate_study_rejects_invalid_playlist(playlist_generation, playlist, error):
     playlist_generation({"playlist_parameters": playlist})
     study = MagicMock()
     study.path = ""
+    study.get_settings.return_value.general_parameters.nb_years = 10
     factory = MagicMock()
     factory.create_study.return_value = study
 
@@ -292,7 +294,7 @@ def test_generate_study_rejects_invalid_playlist(playlist_generation, playlist, 
 
 
 def test_generate_study_persists_playlist_locally(playlist_generation, tmp_path):
-    playlist_generation({"general_parameters": {"nb_years": 3}, "playlist_parameters": {"1": 1, "2": 3, "3": 5}})
+    playlist_generation({"general_parameters": {"nb_years": 3}, "playlist_parameters": {"1": 1, "3": 5}})
     factory = MagicMock()
     factory.create_study.side_effect = lambda name: create_study_local(name, "9.2", tmp_path)
 
@@ -301,7 +303,7 @@ def test_generate_study_persists_playlist_locally(playlist_generation, tmp_path)
     study = read_study_local(tmp_path / "test_study")
     assert study.get_settings().playlist_parameters == {
         1: PlaylistParameters(status=True, weight=1),
-        2: PlaylistParameters(status=True, weight=3),
+        2: PlaylistParameters(status=False, weight=1),
         3: PlaylistParameters(status=True, weight=5),
     }
 

@@ -89,7 +89,7 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
         study = factory.create_study(study_data.name)
         study_settings = build_study_settings(study_data.settings, study_data)
         study.update_settings(study_settings)
-        playlist = _build_playlist(study_data.settings)
+        playlist = _build_playlist(study_data.settings, study.get_settings().general_parameters.nb_years)
         if playlist:
             study.set_playlist(playlist)
 
@@ -194,12 +194,14 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
         _cleanup_arrow_files(used_files)
 
 
-def _build_playlist(settings_dict: dict[str, Any]) -> dict[int, PlaylistParameters]:
+def _build_playlist(settings_dict: dict[str, Any], nb_years: int) -> dict[int, PlaylistParameters]:
     if "playlist_parameters" not in settings_dict:
         return {}
     raw_playlist = settings_dict["playlist_parameters"]
     if not isinstance(raw_playlist, dict):
         raise ValueError("settings.playlist_parameters must be an object")
+    if not raw_playlist:
+        return {}
 
     playlist: dict[int, PlaylistParameters] = {}
     for key, weight in raw_playlist.items():
@@ -209,6 +211,8 @@ def _build_playlist(settings_dict: dict[str, Any]) -> dict[int, PlaylistParamete
             raise ValueError(f"Invalid playlist year: {key!r}") from e
         if year in playlist:
             raise ValueError(f"Duplicate playlist year after conversion: {year}")
+        if not 1 <= year <= nb_years:
+            raise ValueError(f"Playlist year {year} out of range [1, {nb_years}]")
         if (
             isinstance(weight, bool)
             or not isinstance(weight, (int, float))
@@ -216,7 +220,8 @@ def _build_playlist(settings_dict: dict[str, Any]) -> dict[int, PlaylistParamete
         ):
             raise ValueError(f"Invalid playlist weight for year {key!r}: {weight!r}")
         playlist[year] = PlaylistParameters(status=True, weight=weight)
-    return playlist
+
+    return {year: playlist.get(year, PlaylistParameters(status=False, weight=1)) for year in range(1, nb_years + 1)}
 
 
 def _has_thermals_me(study_data: StudyData) -> bool:
