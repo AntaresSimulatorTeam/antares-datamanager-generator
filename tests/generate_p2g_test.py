@@ -523,10 +523,6 @@ def test_create_p2g_links_persists_constraint_with_area_ids(tmp_path):
     assert (rhs == 300).all(axis=None)
 
 
-@pytest.mark.xfail(
-    reason="antares.craft does not validate link existence before creating binding constraint. "
-           "This is a limitation in the antares-craft library, not in this code."
-)
 def test_build_binding_constraint_rejects_missing_link(tmp_path):
     study = create_study_local("p2g-missing", "9.2", tmp_path)
     study.create_area(area_name="FR")

@@ -265,10 +265,6 @@ def test_generate_dsr_clusters_persists_canonical_term_ids(tmp_path, area_name, 
 
 
 @pytest.mark.parametrize("missing", ["area", "cluster"])
-@pytest.mark.xfail(
-    reason="antares.craft does not validate area/cluster existence before creating binding constraint. "
-           "This is a limitation in the antares-craft library, not in this code."
-)
 def test_dsr_constraint_rejects_missing_references(tmp_path, missing):
     study = create_study_local("dsr-missing", "9.2", tmp_path)
     if missing == "cluster":
