@@ -27,7 +27,7 @@ from antares.craft import (
     LinkPropertiesUpdate,
     PlaylistParameters,
 )
-from antares.craft.model.area import Area, AreaProperties, AreaUi
+from antares.craft.model.area import Area, AreaProperties, AreaUi, AreaUiUpdate
 from antares.craft.model.study import Study, import_study_api
 from antares.datamanager.core.settings import GenerationMode, settings
 from antares.datamanager.core.theme_tags import ExecutionContext, get_theme_for_logging, set_study_id, track_theme
@@ -68,6 +68,7 @@ from antares.datamanager.generator.study_adapters import StudyFactory
 from antares.datamanager.logs.logging_setup import configure_ecs_logger, get_logger
 from antares.datamanager.models.study_data_json_model import StudyData
 from antares.datamanager.utils.area_ui_utils import generate_random_color, generate_random_coordinate
+from antares.datamanager.utils.virtual_areas_ui_config import load_virtual_areas_ui_config
 
 configure_ecs_logger()
 logger = get_logger(__name__)
@@ -139,6 +140,11 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
             if allocation is not None and study_data.flowbased is not None
             else nullcontext(None)
         )
+
+        # Enrich virtual areas UI with predefined coordinates and colors
+        # This must be done after all generation is complete
+        enrich_virtual_areas_ui(study, study_id)
+
         with export as results_path:
             if settings.generation_mode == GenerationMode.LOCAL:
                 _package_and_upload_local_study(study_data.name, study_id)
@@ -181,7 +187,7 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
                     extra = get_theme_for_logging() or {}
                     extra.update({"studyId": study_id, "methodName": "generate_study"})
                     logger.info(
-                        f"Removing failed API study: {study_data.name}",
+                        f"Removing failed API study: {study_id}",
                         extra=extra,
                     )
                     study.delete()
@@ -410,7 +416,7 @@ def _psp_virtual_area_name(real_area_name: str) -> str:
 def _generate_area_hydro(
     study: Study, area_obj: Area, area_name: str, hydro: dict[str, Any], used_files: Set[Path]
 ) -> None:
-    psp_data = hydro.get("psp") if isinstance(hydro, dict) else None
+    psp_data: dict[str, Any] | None = hydro.get("psp") if isinstance(hydro, dict) else None
     hydro_data = {key: value for key, value in hydro.items() if key != "psp"} if hydro else {}
 
     generate_hydro(area_obj, hydro_data, used_files, area_name=area_name)
@@ -438,6 +444,7 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
     )
     for area_name, area_def in study_data.areas.items():
         area_ui = _build_area_ui(area_def)
+
         area_properties = _build_area_properties(area_def)
 
         loads = study_data.area_loads.get(area_name, [])
@@ -572,6 +579,65 @@ def add_links_to_study(
     )
 
 
+@track_theme(ExecutionContext.AREA)
+def enrich_virtual_areas_ui(study: Study, study_id: str | None = None) -> None:
+    """
+    Enrich virtual areas UI with predefined coordinates and colors.
+
+    This should be called after all study generation is complete, just before
+    packaging/exporting the study. It updates the UI properties (x, y, color)
+    for virtual areas that have been configured.
+
+    Args:
+        study: The Study object with generated areas
+        study_id: Optional study ID for logging
+    """
+    virtual_ui_config = load_virtual_areas_ui_config()
+
+    if not virtual_ui_config:
+        return
+
+    extra = get_theme_for_logging() or {}
+    extra.update({"studyId": study_id or "", "methodName": "enrich_virtual_areas_ui"})
+
+    try:
+        all_areas = study.get_areas()
+        enriched_count = 0
+
+        for area_name, area in all_areas.items():
+            area_name_lower = area_name.lower()
+            if area_name_lower in virtual_ui_config:
+                ui_config = virtual_ui_config[area_name_lower]
+
+                # Build color_rgb if all color components are present
+                color_rgb = None
+                if all(c in ui_config for c in ["color_r", "color_g", "color_b"]):
+                    color_rgb = [ui_config["color_r"], ui_config["color_g"], ui_config["color_b"]]
+
+                # Update area UI using AreaUiUpdate (only provided values are updated)
+                area.update_ui(AreaUiUpdate(x=ui_config.get("x"), y=ui_config.get("y"), color_rgb=color_rgb))
+                enriched_count += 1
+
+                extra_debug = get_theme_for_logging() or {}
+                extra_debug.update({"methodName": "enrich_virtual_areas_ui"})
+                logger.debug(
+                    f"Enriched virtual area '{area}' with UI config: "
+                    f"x={ui_config.get('x')}, y={ui_config.get('y')}, color_rgb={color_rgb}",
+                    extra=extra_debug,
+                )
+
+        logger.info(
+            f"Virtual areas UI enrichment completed for {enriched_count} areas",
+            extra=extra,
+        )
+    except Exception as e:
+        extra.update({"error": str(e)})
+        logger.error(
+            f"Error enriching virtual areas UI: {e}",
+            extra=extra,
+        )
+
+
 def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
     start_time = time.time()
     study_path = settings.nas_path / study_id_name
@@ -582,7 +648,7 @@ def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
         return
 
     # archive
-    archive_path: str | None = None
+    archive_path: str = ""
     try:
         extra = get_theme_for_logging() or {}
         extra.update({"methodName": "_package_and_upload_local_study"})
