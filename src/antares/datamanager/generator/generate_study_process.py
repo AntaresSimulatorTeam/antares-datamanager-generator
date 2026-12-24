@@ -68,6 +68,7 @@ from antares.datamanager.generator.study_adapters import StudyFactory
 from antares.datamanager.logs.logging_setup import configure_ecs_logger, get_logger
 from antares.datamanager.models.study_data_json_model import StudyData
 from antares.datamanager.utils.area_ui_utils import generate_random_color, generate_random_coordinate
+from antares.datamanager.utils.virtual_areas_ui_config import load_virtual_areas_ui_config
 
 configure_ecs_logger()
 logger = get_logger(__name__)
@@ -430,6 +431,10 @@ def _generate_area_hydro(
 def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path], study_id: str | None = None) -> None:
     start_time = time.time()
     path_to_load_directory = generator_load_directory()
+    
+    # Load virtual areas UI configuration
+    virtual_ui_config = load_virtual_areas_ui_config()
+    
     extra = get_theme_for_logging() or {}
     extra.update({"studyId": study_id or "", "methodName": "add_areas_to_study"})
     logger.info(
@@ -438,6 +443,24 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
     )
     for area_name, area_def in study_data.areas.items():
         area_ui = _build_area_ui(area_def)
+        
+        # Enrich virtual areas UI with configuration
+        area_name_lower = area_name.lower()
+        if area_name_lower in virtual_ui_config:
+            ui_config = virtual_ui_config[area_name_lower]
+            area_ui = AreaUi(
+                x=ui_config.get("x", 0),
+                y=ui_config.get("y", 0),
+                color_rgb=[
+                    ui_config.get("color_r", 200),
+                    ui_config.get("color_g", 200),
+                    ui_config.get("color_b", 200)
+                ]
+            )
+            extra = get_theme_for_logging() or {}
+            extra.update({"methodName": "add_areas_to_study"})
+            logger.debug(f"Enriched virtual area '{area_name}' with UI config", extra=extra)
+        
         area_properties = _build_area_properties(area_def)
 
         loads = study_data.area_loads.get(area_name, [])
