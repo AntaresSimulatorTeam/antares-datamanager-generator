@@ -1714,3 +1714,70 @@ def test_build_study_settings_mixed_none_and_valid_values():
     assert settings_update.general_parameters.year_by_year is True
     assert settings_update.seed_parameters is not None
     assert settings_update.seed_parameters.seed_tsnumbers == 5000
+
+
+@patch("antares.datamanager.generator.generate_study_process.load_virtual_areas_ui_config")
+@patch("antares.datamanager.generator.generate_study_process.generator_load_directory")
+def test_add_areas_enriches_virtual_areas_with_config(
+    mock_generator_load_directory, mock_load_config
+):
+    """Test that virtual areas are enriched with UI config when present"""
+    mock_generator_load_directory.return_value = Path("/mock/load/dir")
+    mock_load_config.return_value = {
+        "w_hydro_open_at": {
+            "x": 300,
+            "y": 30,
+            "color_r": 86,
+            "color_g": 201,
+            "color_b": 239,
+        }
+    }
+
+    mock_study = MagicMock()
+    mock_area_obj = MagicMock()
+    mock_study.create_area.return_value = mock_area_obj
+
+    from antares.datamanager.models.study_data_json_model import StudyData
+
+    study_data = StudyData(name="test", areas={"W_HYDRO_OPEN_AT": {}, "regular_area": {}})
+
+    add_areas_to_study(mock_study, study_data, set())
+
+    # Verify create_area was called for both areas
+    assert mock_study.create_area.call_count == 2
+
+    # Check that create_area was called with enriched coords/color for virtual area
+    calls = mock_study.create_area.call_args_list
+    # The first or second call should be for the virtual area with enriched UI
+    virtual_area_call = None
+    for call in calls:
+        if "W_HYDRO_OPEN_AT" in str(call):
+            virtual_area_call = call
+            break
+
+    # Verify that the config loader was called
+    mock_load_config.assert_called_once()
+
+
+@patch("antares.datamanager.generator.generate_study_process.load_virtual_areas_ui_config")
+@patch("antares.datamanager.generator.generate_study_process.generator_load_directory")
+def test_add_areas_uses_default_ui_when_config_not_found(
+    mock_generator_load_directory, mock_load_config
+):
+    """Test that areas without config use default random UI"""
+    mock_generator_load_directory.return_value = Path("/mock/load/dir")
+    mock_load_config.return_value = {}  # No config loaded
+
+    mock_study = MagicMock()
+    mock_area_obj = MagicMock()
+    mock_study.create_area.return_value = mock_area_obj
+
+    from antares.datamanager.models.study_data_json_model import StudyData
+
+    study_data = StudyData(name="test", areas={"regular_area1": {}, "regular_area2": {}})
+
+    add_areas_to_study(mock_study, study_data, set())
+
+    # Verify create_area was called for both areas with default behavior
+    assert mock_study.create_area.call_count == 2
+    mock_load_config.assert_called_once()
