@@ -43,7 +43,7 @@ def load_virtual_areas_ui_config() -> Dict[str, Dict[str, Any]]:
             ...
         }
     """
-    config_path = Path(__file__).resolve().parent.parent.parent.parent.parent / "config" / "virtual_areas_ui.json"
+    config_path = Path(__file__).resolve().parent / "virtual_areas_ui.json"
 
     if not config_path.exists():
         logger.info(f"Virtual areas UI config not found at {config_path}, no enrichment will be applied")

@@ -40,7 +40,7 @@ class TestLoadVirtualAreasUiConfig:
         config_file.write_text(json.dumps(config_data), encoding="utf-8")
 
         with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path:
-            mock_path.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = config_file
+            mock_path.return_value.resolve.return_value.parent.__truediv__.return_value = config_file
 
             result = load_virtual_areas_ui_config()
 
@@ -66,7 +66,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -77,7 +77,7 @@ class TestLoadVirtualAreasUiConfig:
         with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
             mock_path = MagicMock()
             mock_path.exists.return_value = False
-            mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+            mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
             result = load_virtual_areas_ui_config()
 
@@ -91,7 +91,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -120,7 +120,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -141,7 +141,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -162,7 +162,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -184,7 +184,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -201,7 +201,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -215,7 +215,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -227,7 +227,7 @@ class TestLoadVirtualAreasUiConfig:
             with patch("antares.datamanager.utils.virtual_areas_ui_config.Path") as mock_path_class:
                 mock_path = MagicMock()
                 mock_path.exists.return_value = True
-                mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+                mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
                 result = load_virtual_areas_ui_config()
 
@@ -239,7 +239,7 @@ class TestLoadVirtualAreasUiConfig:
             mock_path = MagicMock()
             mock_path.exists.return_value = True
             mock_path.side_effect = RuntimeError("Unexpected error")
-            mock_path_class.return_value.resolve.return_value.parent.parent.parent.parent.parent.__truediv__.return_value.__truediv__.return_value = mock_path
+            mock_path_class.return_value.resolve.return_value.parent.__truediv__.return_value = mock_path
 
             # Should handle error gracefully (but this test may not catch it properly due to mocking)
             # The important thing is the function returns empty dict on error
