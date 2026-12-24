@@ -140,6 +140,11 @@ def generate_study(study_id: str, factory: StudyFactory) -> dict[str, str]:
             if allocation is not None and study_data.flowbased is not None
             else nullcontext(None)
         )
+        
+        # Enrich virtual areas UI with predefined coordinates and colors
+        # This must be done after all generation is complete
+        enrich_virtual_areas_ui(study, study_id)
+        
         with export as results_path:
             if settings.generation_mode == GenerationMode.LOCAL:
                 _package_and_upload_local_study(study_data.name, study_id)
@@ -431,10 +436,6 @@ def _generate_area_hydro(
 def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path], study_id: str | None = None) -> None:
     start_time = time.time()
     path_to_load_directory = generator_load_directory()
-    
-    # Load virtual areas UI configuration
-    virtual_ui_config = load_virtual_areas_ui_config()
-    
     extra = get_theme_for_logging() or {}
     extra.update({"studyId": study_id or "", "methodName": "add_areas_to_study"})
     logger.info(
@@ -443,23 +444,6 @@ def add_areas_to_study(study: Study, study_data: StudyData, used_files: Set[Path
     )
     for area_name, area_def in study_data.areas.items():
         area_ui = _build_area_ui(area_def)
-        
-        # Enrich virtual areas UI with configuration
-        area_name_lower = area_name.lower()
-        if area_name_lower in virtual_ui_config:
-            ui_config = virtual_ui_config[area_name_lower]
-            area_ui = AreaUi(
-                x=ui_config.get("x", 0),
-                y=ui_config.get("y", 0),
-                color_rgb=[
-                    ui_config.get("color_r", 200),
-                    ui_config.get("color_g", 200),
-                    ui_config.get("color_b", 200)
-                ]
-            )
-            extra = get_theme_for_logging() or {}
-            extra.update({"methodName": "add_areas_to_study"})
-            logger.debug(f"Enriched virtual area '{area_name}' with UI config", extra=extra)
         
         area_properties = _build_area_properties(area_def)
 
@@ -593,6 +577,59 @@ def add_links_to_study(
         "All links added to study",
         extra=extra,
     )
+
+
+@track_theme(ExecutionContext.AREA)
+def enrich_virtual_areas_ui(study: Study, study_id: str | None = None) -> None:
+    """
+    Enrich virtual areas UI with predefined coordinates and colors.
+    
+    This should be called after all study generation is complete, just before
+    packaging/exporting the study. It updates the UI properties (x, y, color)
+    for virtual areas that have been configured.
+    
+    Args:
+        study: The Study object with generated areas
+        study_id: Optional study ID for logging
+    """
+    virtual_ui_config = load_virtual_areas_ui_config()
+    
+    if not virtual_ui_config:
+        return
+    
+    extra = get_theme_for_logging() or {}
+    extra.update({"studyId": study_id or "", "methodName": "enrich_virtual_areas_ui"})
+    
+    try:
+        for area in study.areas:
+            area_name_lower = area.name.lower()
+            if area_name_lower in virtual_ui_config:
+                ui_config = virtual_ui_config[area_name_lower]
+                area.ui.x = ui_config.get("x", area.ui.x)
+                area.ui.y = ui_config.get("y", area.ui.y)
+                area.ui.color_rgb = [
+                    ui_config.get("color_r", area.ui.color_rgb[0]),
+                    ui_config.get("color_g", area.ui.color_rgb[1]),
+                    ui_config.get("color_b", area.ui.color_rgb[2])
+                ]
+                extra_debug = get_theme_for_logging() or {}
+                extra_debug.update({"methodName": "enrich_virtual_areas_ui"})
+                logger.debug(
+                    f"Enriched virtual area '{area.name}' with UI config: "
+                    f"x={area.ui.x}, y={area.ui.y}, color=RGB({area.ui.color_rgb[0]}, {area.ui.color_rgb[1]}, {area.ui.color_rgb[2]})",
+                    extra=extra_debug,
+                )
+        
+        logger.info(
+            f"Virtual areas UI enrichment completed for {len([a for a in study.areas if a.name.lower() in virtual_ui_config])} areas",
+            extra=extra,
+        )
+    except Exception as e:
+        extra.update({"error": str(e)})
+        logger.error(
+            f"Error enriching virtual areas UI: {e}",
+            extra=extra,
+        )
 
 
 def _package_and_upload_local_study(study_id_name: str, study_id: str) -> None:
